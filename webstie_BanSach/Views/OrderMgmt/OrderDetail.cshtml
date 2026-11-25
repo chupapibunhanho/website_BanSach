@@ -1,0 +1,83 @@
+﻿@{
+    ViewBag.Title = "Chi tiết đơn hàng";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var orderId = ViewBag.OrderId;
+}
+<div class="app-content-header"><div class="container-fluid"><div class="row">
+    <div class="col-sm-6"><h3 class="mb-0">Chi tiết đơn hàng</h3></div>
+    <div class="col-sm-6 text-end">
+        <a id="btnEdit" href="#" class="btn btn-primary me-1">Cập nhật</a>
+        <a href="@Url.Action("OrderList","OrderMgmt")" class="btn btn-outline-secondary">Quay lại danh sách</a>
+    </div>
+</div></div></div>
+<div class="app-content"><div class="container-fluid">
+    <input type="hidden" id="txtOrderId" value="@(orderId ?? 0)" />
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-header"><strong>Thông tin đơn hàng</strong></div><div class="card-body">
+                <dl class="row mb-0" id="orderInfo">
+                    <dt class="col-sm-5">Mã đơn</dt><dd class="col-sm-7" data-f="OrderCode"></dd>
+                    <dt class="col-sm-5">Ngày tạo</dt><dd class="col-sm-7" data-f="CreatedAtUtc"></dd>
+                    <dt class="col-sm-5">Trạng thái</dt><dd class="col-sm-7" data-f="StatusCode"></dd>
+                    <dt class="col-sm-5">Thanh toán</dt><dd class="col-sm-7" data-f="PaymentStatusCode"></dd>
+                    <dt class="col-sm-5">PTTT</dt><dd class="col-sm-7" data-f="PaymentMethodName"></dd>
+                    <dt class="col-sm-5">Hoàn thành</dt><dd class="col-sm-7" data-f="CompletedAtUtc"></dd>
+                </dl>
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-header"><strong>Người mua / Giao hàng</strong></div><div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Người mua</dt><dd class="col-sm-7" data-f="BuyerName"></dd>
+                    <dt class="col-sm-5">Email</dt><dd class="col-sm-7" data-f="BuyerEmail"></dd>
+                    <dt class="col-sm-5">SĐT</dt><dd class="col-sm-7" data-f="BuyerPhone"></dd>
+                    <dt class="col-sm-5">Địa chỉ</dt><dd class="col-sm-7" data-f="ShipAddress"></dd>
+                    <dt class="col-sm-5">Vận chuyển</dt><dd class="col-sm-7" data-f="CarrierName"></dd>
+                    <dt class="col-sm-5">Mã vận đơn</dt><dd class="col-sm-7" data-f="TrackingNumber"></dd>
+                    <dt class="col-sm-5">TT giao hàng</dt><dd class="col-sm-7" data-f="ShipmentStatusCode"></dd>
+                </dl>
+            </div></div>
+        </div>
+        <div class="col-12">
+            <div class="card"><div class="card-header"><strong>Sản phẩm</strong></div><div class="card-body table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead><tr><th>Ảnh</th><th>Sách</th><th class="text-end">Đơn giá</th><th class="text-end">SL</th><th class="text-end">Thành tiền</th></tr></thead>
+                    <tbody id="itemsBody"><tr><td colspan="5" class="text-center text-muted">Đang tải...</td></tr></tbody>
+                    <tfoot>
+                        <tr><th colspan="4" class="text-end">Tạm tính</th><th class="text-end" id="sumSubtotal"></th></tr>
+                        <tr><th colspan="4" class="text-end">Giảm giá</th><th class="text-end" id="sumDiscount"></th></tr>
+                        <tr><th colspan="4" class="text-end">Phí ship</th><th class="text-end" id="sumShipping"></th></tr>
+                        <tr><th colspan="4" class="text-end">Tổng cộng</th><th class="text-end" id="sumGrand"></th></tr>
+                    </tfoot>
+                </table>
+            </div></div>
+        </div>
+    </div>
+</div></div>
+@section scripts {
+<script>
+(function(){
+    var orderId = parseInt($('#txtOrderId').val(),10) || 0;
+    function esc(t){ return $('<div/>').text(t==null?'':t).html(); }
+    function fmtMoney(v){ return Number(v||0).toLocaleString('vi-VN') + ' ₫'; }
+    function badge(s){ s=(s||'').toUpper(); if(!s) return '<span class="text-muted">-</span>'; if(s.indexOf('COMPLETED')>=0||s.indexOf('PAID')>=0||s.indexOf('DELIVER')>=0) return '<span class="badge text-bg-success">'+esc(s)+'</span>'; if(s.indexOf('CANCEL')>=0||s.indexOf('FAIL')>=0) return '<span class="badge text-bg-danger">'+esc(s)+'</span>'; if(s.indexOf('SHIP')>=0||s.indexOf('CONFIRM')>=0) return '<span class="badge text-bg-primary">'+esc(s)+'</span>'; if(s.indexOf('PEND')>=0||s.indexOf('UNPAID')>=0||s.indexOf('REFUND')>=0) return '<span class="badge text-bg-warning">'+esc(s)+'</span>'; return '<span class="badge text-bg-secondary">'+esc(s)+'</span>'; }
+    function setField(name, val, isBadge){ var $el=$('[data-f="'+name+'"]'); if(!$el.length) return; if(isBadge) $el.html(badge(val)); else $el.text(val==null||val===''?'-':val); }
+
+    if(!orderId){ showToast('Thiếu ID đơn hàng','error'); return; }
+    $('#btnEdit').attr('href','@Url.Action("UpdateOrder","OrderMgmt")?id='+orderId);
+    $.get('@Url.Action("GetOrderInfo","OrderMgmt")', {id:orderId}, function(res){
+        console.log('[OrderMgmt] GetOrderInfo response:', res);
+        if(!res||res.ErrCode!==1||!res.Data){ showToast((res&&res.ErrDesc?res.ErrDesc:'Không thể tải đơn hàng')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''),'error'); return; }
+        var d=res.Data;
+        setField('OrderCode', d.OrderCode); setField('CreatedAtUtc', d.CreatedAtUtc); setField('StatusCode', d.StatusCode, true); setField('PaymentStatusCode', d.PaymentStatusCode, true);
+        setField('PaymentMethodName', d.PaymentMethodName); setField('CompletedAtUtc', d.CompletedAtUtc); setField('BuyerName', d.BuyerName); setField('BuyerEmail', d.BuyerEmail);
+        setField('BuyerPhone', d.BuyerPhone); setField('ShipAddress', d.ShipAddress); setField('CarrierName', d.CarrierName); setField('TrackingNumber', d.TrackingNumber); setField('ShipmentStatusCode', d.ShipmentStatusCode, true);
+        $('#sumSubtotal').text(fmtMoney(d.Subtotal)); $('#sumDiscount').text('-'+fmtMoney(d.DiscountTotal)); $('#sumShipping').text(fmtMoney(d.ShippingFee)); $('#sumGrand').text(fmtMoney(d.GrandTotal));
+        var items=d.Items||[]; if(!items.length){ $('#itemsBody').html('<tr><td colspan="5" class="text-center text-muted">Không có sản phẩm</td></tr>'); return; }
+        var html=''; $.each(items,function(_,it){ var cover=it.CoverUrl?'<img src="'+esc(it.CoverUrl)+'" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:4px;" class="border" />':'<div class="border bg-light d-flex align-items-center justify-content-center text-muted" style="width:42px;height:58px;border-radius:4px;"><i class="bi bi-image"></i></div>';
+            html+='<tr><td>'+cover+'</td><td><div class="fw-semibold">'+esc(it.Title)+'</div><div class="text-muted small">ISBN: '+esc(it.ISBN13)+'</div></td><td class="text-end">'+fmtMoney(it.UnitPrice)+'</td><td class="text-end">'+Number(it.Quantity||0)+'</td><td class="text-end">'+fmtMoney(it.LineTotal)+'</td></tr>'; });
+        $('#itemsBody').html(html);
+    }).fail(function(xhr,s,e){ console.error('[OrderMgmt] GetOrderInfo error:', {status:s,error:e,httpStatus:xhr.status,responseText:xhr.responseText}); showToast('Có lỗi khi tải đơn hàng [HTTP '+xhr.status+' '+e+']','error'); });
+})();
+</script>
+}

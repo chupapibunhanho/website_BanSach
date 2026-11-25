@@ -1,0 +1,55 @@
+﻿using System.Web.Mvc;
+using webstie_BanSach.Business;
+
+namespace webstie_BanSach.Controllers
+{
+    public class OrderMgmtController : Controller
+    {
+        private readonly OrderMgmt_ctrl _biz = new OrderMgmt_ctrl();
+
+        public ActionResult OrderList()
+        {
+            return View();
+        }
+
+        public ActionResult OrderDetail(long? id)
+        {
+            ViewBag.OrderId = id;
+            return View();
+        }
+
+        public ActionResult UpdateOrder(long? id)
+        {
+            ViewBag.OrderId = id;
+            return View();
+        }
+
+        [HttpPost]
+        public JsonResult GetOrderList(string keyword, string status, string paymentStatus, int page = 1, string sortBy = "CreatedAtUtc", string sortDir = "desc")
+        {
+            var result = _biz.GetPagedList(keyword, status, paymentStatus, page, sortBy, sortDir);
+            return Json(result, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet]
+        public JsonResult GetOrderInfo(long id)
+        {
+            var result = _biz.GetInfo(id);
+            return Json(result, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet]
+        public JsonResult GetPaymentMethods()
+        {
+            var result = _biz.GetPaymentMethods();
+            return Json(result, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public JsonResult Update(long txt_OrderId, string txt_StatusCode, string txt_PaymentStatusCode, int? txt_PaymentMethodId, string txt_CarrierName, string txt_TrackingNumber, string txt_ShipmentStatusCode)
+        {
+            var result = _biz.Update(txt_OrderId, txt_StatusCode, txt_PaymentStatusCode, txt_PaymentMethodId, txt_CarrierName, txt_TrackingNumber, txt_ShipmentStatusCode);
+            return Json(result, JsonRequestBehavior.AllowGet);
+        }
+    }
+}

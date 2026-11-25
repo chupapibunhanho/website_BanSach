@@ -1,0 +1,151 @@
+﻿@{
+    ViewBag.Title = "Cập nhật đơn hàng";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var orderId = ViewBag.OrderId;
+}
+<div class="app-content-header"><div class="container-fluid"><div class="row">
+    <div class="col-sm-6"><h3 class="mb-0">Cập nhật đơn hàng</h3></div>
+    <div class="col-sm-6 text-end">
+        <a id="btnDetail" href="#" class="btn btn-outline-secondary me-1">Xem chi tiết</a>
+        <a href="@Url.Action("OrderList","OrderMgmt")" class="btn btn-outline-secondary">Quay lại danh sách</a>
+    </div>
+</div></div></div>
+<div class="app-content"><div class="container-fluid">
+    <div class="card"><div class="card-body">
+        <form id="updateOrderForm" class="row g-3">
+            <input type="hidden" id="txtOrderId" value="@(orderId ?? 0)" />
+            <div class="col-md-4">
+                <label class="form-label">Mã đơn</label>
+                <input type="text" class="form-control" id="txtOrderCode" disabled />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Khách hàng</label>
+                <input type="text" class="form-control" id="txtBuyerName" disabled />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Tổng tiền</label>
+                <input type="text" class="form-control" id="txtGrandTotal" disabled />
+            </div>
+
+            <div class="col-md-4">
+                <label for="ddlStatusCode" class="form-label">Trạng thái đơn hàng <span class="text-danger">*</span></label>
+                <select class="form-select" id="ddlStatusCode">
+                    <option value="PENDING">PENDING</option>
+                    <option value="CONFIRMED">CONFIRMED</option>
+                    <option value="SHIPPING">SHIPPING</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="ddlPaymentStatusCode" class="form-label">Trạng thái thanh toán <span class="text-danger">*</span></label>
+                <select class="form-select" id="ddlPaymentStatusCode">
+                    <option value="UNPAID">UNPAID</option>
+                    <option value="PAID">PAID</option>
+                    <option value="REFUNDED">REFUNDED</option>
+                    <option value="FAILED">FAILED</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="ddlPaymentMethod" class="form-label">Phương thức thanh toán</label>
+                <select class="form-select" id="ddlPaymentMethod"><option value="">-- Chưa chọn --</option></select>
+            </div>
+
+            <div class="col-md-4">
+                <label for="txtCarrierName" class="form-label">Đơn vị vận chuyển</label>
+                <input type="text" class="form-control" id="txtCarrierName" maxlength="100" />
+            </div>
+            <div class="col-md-4">
+                <label for="txtTrackingNumber" class="form-label">Mã vận đơn</label>
+                <input type="text" class="form-control" id="txtTrackingNumber" maxlength="100" />
+            </div>
+            <div class="col-md-4">
+                <label for="ddlShipmentStatusCode" class="form-label">Trạng thái giao hàng</label>
+                <select class="form-select" id="ddlShipmentStatusCode">
+                    <option value="">-- Chưa có --</option>
+                    <option value="PENDING">PENDING</option>
+                    <option value="PICKED">PICKED</option>
+                    <option value="SHIPPING">SHIPPING</option>
+                    <option value="DELIVERED">DELIVERED</option>
+                    <option value="RETURNED">RETURNED</option>
+                </select>
+            </div>
+
+            <div class="col-12">
+                <div class="text-muted small" id="metaInfo"></div>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary" id="btnSave">Cập nhật</button>
+            </div>
+        </form>
+    </div></div>
+</div></div>
+@section scripts {
+<script>
+(function(){
+    var orderId = parseInt($('#txtOrderId').val(),10) || 0;
+    function fmtMoney(v){ return Number(v||0).toLocaleString('vi-VN') + ' ₫'; }
+    function esc(t){ return $('<div/>').text(t==null?'':t).html(); }
+
+    function loadPaymentMethods(){
+        return $.get('@Url.Action("GetPaymentMethods","OrderMgmt")').then(function(res){
+            console.log('[OrderMgmt] GetPaymentMethods response:', res);
+            if(res && res.ErrCode===1 && res.Data){
+                (res.Data||[]).forEach(function(pm){ $('#ddlPaymentMethod').append('<option value="'+pm.Id+'">'+esc(pm.Name)+'</option>'); });
+            }
+        }, function(xhr,s,e){ console.error('[OrderMgmt] GetPaymentMethods error:', {status:s,error:e,httpStatus:xhr.status,responseText:xhr.responseText}); showToast('Lỗi tải PTTT [HTTP '+xhr.status+']','error'); });
+    }
+
+    function loadOrder(){
+        if(!orderId){ showToast('Thiếu ID đơn hàng cần cập nhật','error'); return; }
+        $('#btnDetail').attr('href','@Url.Action("OrderDetail","OrderMgmt")?id='+orderId);
+        $.get('@Url.Action("GetOrderInfo","OrderMgmt")', {id:orderId}, function(res){
+            console.log('[OrderMgmt] GetOrderInfo response:', res);
+            if(!res || res.ErrCode!==1 || !res.Data){ showToast((res&&res.ErrDesc?res.ErrDesc:'Không thể tải đơn hàng')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''),'error'); return; }
+            var d=res.Data;
+            $('#txtOrderCode').val(d.OrderCode||'');
+            $('#txtBuyerName').val(d.BuyerName||'');
+            $('#txtGrandTotal').val(fmtMoney(d.GrandTotal));
+            $('#ddlStatusCode').val((d.StatusCode||'PENDING').toUpperCase());
+            $('#ddlPaymentStatusCode').val((d.PaymentStatusCode||'UNPAID').toUpperCase());
+            $('#ddlPaymentMethod').val(d.PaymentMethodId || '');
+            $('#txtCarrierName').val(d.CarrierName||'');
+            $('#txtTrackingNumber').val(d.TrackingNumber||'');
+            $('#ddlShipmentStatusCode').val((d.ShipmentStatusCode||'').toUpperCase());
+            $('#metaInfo').text('Tạo: '+(d.CreatedAtUtc||'-')+' | Giao: '+(d.ShippedAtUtc||'-')+' | Nhận: '+(d.DeliveredAtUtc||'-')+' | Hoàn tất: '+(d.CompletedAtUtc||'-'));
+        }).fail(function(xhr,s,e){ console.error('[OrderMgmt] GetOrderInfo error:', {status:s,error:e,httpStatus:xhr.status,responseText:xhr.responseText}); showToast('Có lỗi khi tải đơn hàng [HTTP '+xhr.status+' '+e+']','error'); });
+    }
+
+    $('#updateOrderForm').on('submit', function(e){
+        e.preventDefault();
+        if(!orderId){ showToast('Thiếu ID đơn hàng','error'); return; }
+        var payload = {
+            txt_OrderId: orderId,
+            txt_StatusCode: $('#ddlStatusCode').val(),
+            txt_PaymentStatusCode: $('#ddlPaymentStatusCode').val(),
+            txt_PaymentMethodId: $('#ddlPaymentMethod').val() || null,
+            txt_CarrierName: $.trim($('#txtCarrierName').val()),
+            txt_TrackingNumber: $.trim($('#txtTrackingNumber').val()),
+            txt_ShipmentStatusCode: $('#ddlShipmentStatusCode').val() || null
+        };
+        $('#btnSave').prop('disabled', true).text('Đang lưu...');
+        $.ajax({
+            url:'@Url.Action("Update","OrderMgmt")', type:'POST', data: payload,
+            success:function(res){
+                console.log('[OrderMgmt] Update response:', res);
+                if(res && res.ErrCode===1){
+                    showToast(res.ErrDesc || 'Cập nhật đơn hàng thành công', 'success');
+                    setTimeout(function(){ window.location.href='@Url.Action("OrderList","OrderMgmt")'; }, 700);
+                } else {
+                    showToast((res&&res.ErrDesc?res.ErrDesc:'Cập nhật đơn hàng thất bại')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''),'error');
+                }
+            },
+            error:function(xhr,s,e){ console.error('[OrderMgmt] Update error:', {status:s,error:e,httpStatus:xhr.status,responseText:xhr.responseText}); showToast('Có lỗi khi cập nhật [HTTP '+xhr.status+' '+e+']','error'); },
+            complete:function(){ $('#btnSave').prop('disabled', false).text('Cập nhật'); }
+        });
+    });
+
+    loadPaymentMethods().always(loadOrder);
+})();
+</script>
+}

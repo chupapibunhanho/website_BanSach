@@ -143,11 +143,13 @@
     <Compile Include="Business\Dashboard_ctrl.cs" />
     <Compile Include="Business\BookMgmt_ctrl.cs" />
     <Compile Include="Business\CategoryMgmt_ctrl.cs" />
+    <Compile Include="Business\OrderMgmt_ctrl.cs" />
     <Compile Include="Business\PublisherMgmt_ctrl.cs" />
     <Compile Include="Controllers\AuthorMgmtController.cs" />
     <Compile Include="Controllers\DashboardController.cs" />
     <Compile Include="Controllers\BookMgmtController.cs" />
     <Compile Include="Controllers\CategoryMgmtController.cs" />
+    <Compile Include="Controllers\OrderMgmtController.cs" />
     <Compile Include="Controllers\PublisherMgmtController.cs" />
     <Compile Include="Models\Database.cs" />
     <Compile Include="Models\FunctResult.cs" />
@@ -448,6 +450,9 @@
     <Content Include="Views\BookMgmt\BookList.cshtml" />
     <Content Include="Views\BookMgmt\UpdateBook.cshtml" />
     <Content Include="Views\CategoryMgmt\AddCategory.cshtml" />
+    <Content Include="Views\OrderMgmt\OrderDetail.cshtml" />
+    <Content Include="Views\OrderMgmt\OrderList.cshtml" />
+    <Content Include="Views\OrderMgmt\UpdateOrder.cshtml" />
     <Content Include="Views\PublisherMgmt\AddPublisher.cshtml" />
     <Content Include="Views\PublisherMgmt\PublisherList.cshtml" />
     <Content Include="Views\PublisherMgmt\UpdatePublisher.cshtml" />
