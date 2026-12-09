@@ -136,6 +136,7 @@
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
     <Compile Include="Security\PasswordHash.cs" />
+    <Compile Include="Security\PasswordPolicy.cs" />
     <Compile Include="Services\EmailService.cs" />
     <Compile Include="Services\RegistrationOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />

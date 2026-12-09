@@ -24,6 +24,10 @@ namespace webstie_BanSach.Security
     {
         private static readonly object Sync = new object();
         private const string SessionPrefix = "auth:session:";
+        private sealed class AuthState { public long UserId; public string PasswordDigest; public string RoleName; }
+        private static readonly byte[] AuthKey = CreateAuthKey();
+        private static byte[] CreateAuthKey() { var key = new byte[32]; using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(key); return key; }
+        private static string PasswordDigest(string password) { using (var h = new HMACSHA256(AuthKey)) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(password ?? ""))); }
         private sealed class Attempt { public int Count; public DateTime LockedUntilUtc; }
         private static readonly MemoryCache Attempts = new MemoryCache("LoginAttempts");
         private static readonly object[] AttemptLocks = Enumerable.Range(0, 128).Select(_ => new object()).ToArray();
@@ -55,11 +59,11 @@ namespace webstie_BanSach.Security
             for (var i = 0; i < max; i++) diff |= (i < a.Length ? a[i] : 0) ^ (i < b.Length ? b[i] : 0);
             return diff == 0 && a.Length > 0;
         }
-        public static void Issue(HttpContextBase context, long userId, bool remember) {
+        public static void Issue(HttpContextBase context, long userId, bool remember, string password, string roleName) {
             Revoke(context); var bytes = new byte[32]; using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
             var nonce = Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-            var now = DateTime.Now; var expires = now.Add(remember ? TimeSpan.FromDays(14) : TimeSpan.FromHours(8));
-            HttpRuntime.Cache.Insert(SessionPrefix + nonce, userId, null, expires.ToUniversalTime(), System.Web.Caching.Cache.NoSlidingExpiration);
+            var now = DateTime.Now; var isAdmin = string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase); var expires = now.Add(remember && !isAdmin ? TimeSpan.FromDays(30) : TimeSpan.FromHours(8));
+            HttpRuntime.Cache.Insert(SessionPrefix + nonce, new AuthState { UserId = userId, PasswordDigest = PasswordDigest(password), RoleName = roleName }, null, expires.ToUniversalTime(), System.Web.Caching.Cache.NoSlidingExpiration);
             var ticket = new FormsAuthenticationTicket(1, userId.ToString(), now, expires, remember, nonce, FormsAuthentication.FormsCookiePath);
             var cookie = new HttpCookie(FormsAuthentication.FormsCookieName, FormsAuthentication.Encrypt(ticket)) {
                 HttpOnly = true, Secure = context.Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Path = FormsAuthentication.FormsCookiePath
@@ -72,7 +76,8 @@ namespace webstie_BanSach.Security
             if (cookie != null) { try { var ticket = FormsAuthentication.Decrypt(cookie.Value); if (ticket != null && !string.IsNullOrEmpty(ticket.UserData)) HttpRuntime.Cache.Remove(SessionPrefix + ticket.UserData); } catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is System.Security.Cryptography.CryptographicException || ex is HttpException) { } }
             FormsAuthentication.SignOut();
         }
-        public static bool Valid(string nonce, long id) { var stored = HttpRuntime.Cache[SessionPrefix + (nonce ?? "")]; return stored is long && (long)stored == id; }
+        public static bool Valid(string nonce, long id) { var state = HttpRuntime.Cache[SessionPrefix + (nonce ?? "")] as AuthState; return state != null && state.UserId == id; }
+        public static bool ValidAccount(string nonce, long id, string password, string roleName) { var state = HttpRuntime.Cache[SessionPrefix + (nonce ?? "")] as AuthState; return state != null && state.UserId == id && string.Equals(state.RoleName, roleName, StringComparison.OrdinalIgnoreCase) && FixedTimeEquals(state.PasswordDigest, PasswordDigest(password)); }
     }
 
     public sealed class CustomerAuthenticationFilter : IAuthenticationFilter
@@ -85,9 +90,15 @@ namespace webstie_BanSach.Security
                     var ticket = FormsAuthentication.Decrypt(cookie.Value);
                     if (ticket != null && !ticket.Expired && long.TryParse(ticket.Name, out var id) && AuthSessions.Valid(ticket.UserData, id)) {
                         using (var db = new DatabaseDataContext()) {
+                            var authWatch = System.Diagnostics.Stopwatch.StartNew();
                             var user = (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId
-                                        where u.UserId == id && u.IsActive select new { u.UserId, u.FullName, r.RoleName }).FirstOrDefault();
-                            if (user != null && (string.Equals(user.RoleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(user.RoleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase)))
+                                        where u.UserId == id && u.IsActive select new { u.UserId, u.FullName, u.Password, r.RoleName }).FirstOrDefault();
+                            authWatch.Stop();
+#if DEBUG
+                            context.HttpContext.Items["home_db_queries"] = ((int?)(context.HttpContext.Items["home_db_queries"]) ?? 0) + 1;
+                            context.HttpContext.Response.AppendHeader("Server-Timing", "auth_sql;dur=" + authWatch.Elapsed.TotalMilliseconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+#endif
+                            if (user != null && AuthSessions.ValidAccount(ticket.UserData, id, user.Password, user.RoleName) && (string.Equals(user.RoleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(user.RoleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase)))
                                 principal = new CustomerPrincipal(user.UserId, user.FullName, user.RoleName.ToUpperInvariant());
                         }
                     }

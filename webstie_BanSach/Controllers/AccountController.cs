@@ -22,7 +22,8 @@ namespace webstie_BanSach.Controllers
         {
             NoCache();
             if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), returnUrl);
-            return View(new LoginViewModel { ReturnUrl = returnUrl });
+            var saved = Request.Cookies["bookstore_remember_email"]; var savedEmail = saved == null ? "" : HttpUtility.UrlDecode(saved.Value ?? "");
+            return View(new LoginViewModel { ReturnUrl = returnUrl, Email = !string.IsNullOrEmpty(savedEmail) && savedEmail.Length <= 255 && ValidEmail(savedEmail) ? savedEmail : "" });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -60,7 +61,8 @@ namespace webstie_BanSach.Controllers
                     }
                     AuthSessions.Succeeded(model.Email, ip);
                     if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
-                    AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe);
+                    SetRememberedEmail(model.Email, model.RememberMe);
+                    AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe, user.Password, roleName);
                     return RedirectAfterLogin(string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase), model.ReturnUrl);
                 }
             }
@@ -111,7 +113,7 @@ namespace webstie_BanSach.Controllers
             if (!RegistrationAllowed(Request.UserHostAddress)) { ModelState.AddModelError("", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."); return View(model); }
             if (model.FullName.Length == 0 || model.FullName.Length > 128) ModelState.AddModelError("FullName", "Vui lòng nhập họ tên tối đa 128 ký tự.");
             if (model.Email.Length == 0 || model.Email.Length > 255 || !ValidEmail(model.Email) || model.Email.Any(c => c > 127)) ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ.");
-            if (model.Password == null || model.Password.Length < 8 || model.Password.Length > 255) ModelState.AddModelError("Password", "Mật khẩu phải có từ 8 đến 255 ký tự.");
+            if (!PasswordPolicy.IsValid(model.Password, model.Email, model.FullName)) ModelState.AddModelError("Password", "Mật khẩu cần 8–255 ký tự, gồm chữ hoa, chữ thường, chữ số, ký tự đặc biệt và không dùng mật khẩu phổ biến hoặc thông tin tài khoản.");
             if (string.IsNullOrEmpty(model.ConfirmPassword) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal)) ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
             if (!model.AgreeTerms) ModelState.AddModelError("AgreeTerms", "Vui lòng đồng ý trước khi đăng ký.");
             if (!ModelState.IsValid) return View(model);
@@ -222,6 +224,15 @@ namespace webstie_BanSach.Controllers
                 || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase);
         }
 
+        private void SetRememberedEmail(string email, bool remember)
+        {
+            var cookie = new HttpCookie("bookstore_remember_email", remember ? HttpUtility.UrlEncode(email) : "") {
+                HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax,
+                Expires = remember ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddDays(-1),
+                Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath
+            };
+            Response.Cookies.Add(cookie);
+        }
         private static bool ValidEmail(string value) { try { var email = new MailAddress(value); return string.Equals(email.Address, value, StringComparison.OrdinalIgnoreCase); } catch (FormatException) { return false; } }
         private void NoCache() { Response.Cache.SetCacheability(HttpCacheability.NoCache); Response.Cache.SetNoStore(); }
     }

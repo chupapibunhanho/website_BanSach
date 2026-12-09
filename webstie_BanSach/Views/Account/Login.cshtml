@@ -19,7 +19,7 @@
                 <div class="login-label-row"><label for="login-password">Mật khẩu</label><span class="login-disabled" aria-disabled="true" title="Chức năng chưa khả dụng">Quên mật khẩu?</span></div>
                 <div class="login-password"><input id="login-password" name="Password" type="password" maxlength="255" autocomplete="current-password" required aria-describedby="password-error caps-warning" /><button type="button" id="password-toggle" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></div>
                 <span id="password-error" class="login-error">@Html.ValidationMessage("Password")</span><span id="caps-warning" class="login-hint" hidden>Caps Lock đang bật.</span>
-                <label class="login-remember"><input type="checkbox" name="RememberMe" value="true" @(Model.RememberMe ? "checked" : "") /> Ghi nhớ đăng nhập</label>
+                <label class="login-remember"><input type="checkbox" name="RememberMe" value="true" @(Model.RememberMe ? "checked" : "") /> Duy trì đăng nhập</label>
                 <button type="submit" class="login-submit" id="login-submit"><span class="login-spinner" hidden></span><span>Đăng nhập</span></button>
             </form>
             <p class="login-register">Bạn chưa có tài khoản? <a href="@Url.Action("Register", "Account")">Đăng ký</a></p>
