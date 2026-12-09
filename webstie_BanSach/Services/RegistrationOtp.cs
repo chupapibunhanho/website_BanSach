@@ -23,11 +23,11 @@ namespace webstie_BanSach.Services
         private static readonly object Sync = new object();
         private static readonly byte[] Secret = RandomBytes(32);
         private static byte[] RandomBytes(int length) { var b = new byte[length]; using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b); return b; }
-        private static string Token() { return Convert.ToBase64String(RandomBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_'); }
-        private static string Key(string input) { using (var h = new HMACSHA256(Secret)) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""))); }
-        private static byte[] Mac(string token, string code) { using (var h = new HMACSHA256(Secret)) return h.ComputeHash(Encoding.UTF8.GetBytes("register\n" + token + "\n" + code)); }
-        private static string Code() { uint n; do { n = BitConverter.ToUInt32(RandomBytes(4), 0); } while (n >= 4294000000U); return (n % 1000000U).ToString("D6", System.Globalization.CultureInfo.InvariantCulture); }
-        private static bool Consume(string purpose, string email, string ip, int max)
+        internal static string Token() { return Convert.ToBase64String(RandomBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_'); }
+        internal static string Key(string input) { using (var h = new HMACSHA256(Secret)) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""))); }
+        internal static byte[] Mac(string purpose, string token, string code) { using (var h = new HMACSHA256(Secret)) return h.ComputeHash(Encoding.UTF8.GetBytes(purpose + "\n" + token + "\n" + code)); }
+        internal static string Code() { uint n; do { n = BitConverter.ToUInt32(RandomBytes(4), 0); } while (n >= 4294000000U); return (n % 1000000U).ToString("D6", System.Globalization.CultureInfo.InvariantCulture); }
+        internal static bool Consume(string purpose, string email, string ip, int max)
         {
             lock (Sync) {
                 var ek = purpose + ":e:" + Key(email); var ik = purpose + ":i:" + Key(ip);
@@ -57,7 +57,7 @@ namespace webstie_BanSach.Services
                 if (Get(p.Token) != p) return "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.";
                 if (p.ResendUtc > now) return "Vui lòng đợi trước khi gửi lại mã.";
                 if (!Consume("send", p.Email, ip, 5)) return "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.";
-                var code = Code(); var mac = Mac(p.Token, code);
+                var code = Code(); var mac = Mac("register", p.Token, code);
                 try { await EmailService.SendRegistrationCodeAsync(p.Email, p.FullName, code); }
                 catch (Exception ex) when (ex is System.Net.Mail.SmtpException || ex is InvalidOperationException || ex is TimeoutException || ex is System.Net.Sockets.SocketException || ex is FormatException || ex is ArgumentException) { return "Không thể gửi email xác thực lúc này. Vui lòng thử lại sau."; }
                 if (Get(p.Token) != p) return "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.";
@@ -74,7 +74,7 @@ namespace webstie_BanSach.Services
             if (p.Mac == null || p.WrongCode >= 5) return "Mã đã bị vô hiệu hóa. Vui lòng gửi lại mã.";
             if (p.CodeExpiresUtc <= now) return "Mã đã hết hạn. Vui lòng gửi lại mã.";
             if (code == null || code.Length != 6 || !System.Text.RegularExpressions.Regex.IsMatch(code, "^[0-9]{6}$")) { p.WrongCode++; if (p.WrongCode >= 5) { p.Mac = null; return "Mã đã bị vô hiệu hóa. Vui lòng gửi lại mã."; } return "Mã xác thực không chính xác."; }
-            var actual = Mac(p.Token, code); var diff = 0; for (var j = 0; j < actual.Length; j++) diff |= actual[j] ^ p.Mac[j];
+            var actual = Mac("register", p.Token, code); var diff = 0; for (var j = 0; j < actual.Length; j++) diff |= actual[j] ^ p.Mac[j];
             if (diff != 0) { p.WrongCode++; if (p.WrongCode >= 5) p.Mac = null; return p.WrongCode >= 5 ? "Mã đã bị vô hiệu hóa. Vui lòng gửi lại mã." : "Mã xác thực không chính xác."; }
             return null;
         }

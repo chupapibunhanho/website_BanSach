@@ -139,7 +139,9 @@
     <Compile Include="Security\PasswordPolicy.cs" />
     <Compile Include="Services\EmailService.cs" />
     <Compile Include="Services\RegistrationOtp.cs" />
+    <Compile Include="Services\PasswordResetOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />
+    <Compile Include="ViewModels\PasswordResetViewModels.cs" />
     <Compile Include="ViewModels\LoginViewModel.cs" />
     <Compile Include="Controllers\BookController.cs" />
     <Compile Include="ViewModels\BookListViewModel.cs" />
@@ -412,6 +414,13 @@
     <Content Include="Views\Account\Register.cshtml" />
     <Content Include="Views\Account\VerifyRegistration.cshtml" />
     <Content Include="Views\Account\RegistrationSuccess.cshtml" />
+    <Content Include="Views\Account\ForgotPassword.cshtml" />
+    <Content Include="Views\Account\VerifyPasswordReset.cshtml" />
+    <Content Include="Views\Account\ResetPassword.cshtml" />
+    <Content Include="Views\Account\PasswordResetSuccess.cshtml" />
+    <Content Include="Views\Shared\_PasswordResetStepper.cshtml" />
+    <Content Include="Content\forgot-password.css" />
+    <Content Include="Scripts\password-reset.js" />
     <Content Include="Views\Shared\_RegistrationStepper.cshtml" />
     <Content Include="Scripts\registration-success.js" />
     <Content Include="Scripts\registration-otp.js" />

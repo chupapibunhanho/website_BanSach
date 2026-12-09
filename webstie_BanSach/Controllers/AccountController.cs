@@ -195,6 +195,118 @@ namespace webstie_BanSach.Controllers
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(email)) return RedirectToAction("Register");
             ViewBag.Name = name; ViewBag.MaskedEmail = email; return View();
         }
+        private const string ResetCookieName = "bookstore_password_reset";
+        private const string ResetMessage = "Nếu email thuộc tài khoản hợp lệ, mã xác thực sẽ được gửi đến địa chỉ email của bạn.";
+        private PasswordResetSession CurrentPasswordReset() { var c = Request.Cookies[ResetCookieName]; return PasswordResetOtp.Get(c == null ? null : c.Value); }
+        private void SetResetCookie(PasswordResetSession p) {
+            Response.Cookies.Add(new HttpCookie(ResetCookieName, p == null ? "" : p.Token) { HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Expires = p == null ? DateTime.UtcNow.AddDays(-1) : p.ExpiresUtc, Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath });
+        }
+        private async Task RemoveResetAsync(PasswordResetSession p) { if (p == null) return; await p.Gate.WaitAsync(); try { PasswordResetOtp.Remove(p); } finally { p.Gate.Release(); } }
+        private static async Task PadResetResponseAsync(System.Diagnostics.Stopwatch watch) { var delay = 2000 - (int)watch.ElapsedMilliseconds; if (delay > 0) await Task.Delay(delay); }
+        [HttpGet]
+        public ActionResult ForgotPassword()
+        {
+            NoCache(); return View(new ForgotPasswordViewModel());
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ForgotPassword(ForgotPasswordViewModel model)
+        {
+            NoCache(); var timer = System.Diagnostics.Stopwatch.StartNew(); model = model ?? new ForgotPasswordViewModel();
+            model.Email = (model.Email ?? "").Trim().ToLowerInvariant();
+            if (model.Email.Length == 0 || model.Email.Length > 255 || model.Email.Any(c => c > 127) || !ValidEmail(model.Email)) { ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ."); return View(model); }
+            if (!RegistrationOtp.Consume("password-reset-start", model.Email, Request.UserHostAddress ?? "", 5)) { await PadResetResponseAsync(timer); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
+            long? userId = null; int roleId = 0; string name = "bạn", fingerprint = null, deliveryEmail = null;
+            try { using (var db = new DatabaseDataContext()) {
+                var user = (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId where u.Email == model.Email && u.IsActive && r.RoleName == "CUSTOMER" select new { u.UserId, u.RoleId, u.FullName, u.Email, u.Password }).FirstOrDefault();
+                if (user != null) { userId = user.UserId; roleId = user.RoleId; name = user.FullName; deliveryEmail = user.Email; fingerprint = PasswordResetOtp.Fingerprint(user.Password); }
+            } } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException) { System.Diagnostics.Trace.TraceWarning("Password reset account lookup failed."); }
+            await RemoveResetAsync(CurrentPasswordReset()); SetResetCookie(null);
+            var p = PasswordResetOtp.Create(model.Email, deliveryEmail, name, userId, roleId, fingerprint);
+            if (p == null) { await PadResetResponseAsync(timer); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
+            await PasswordResetOtp.SendAsync(p, Request.UserHostAddress); await PadResetResponseAsync(timer);
+            if (PasswordResetOtp.Get(p.Token) != p) { TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
+            SetResetCookie(p); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("VerifyPasswordReset");
+        }
+        [HttpGet]
+        public ActionResult VerifyPasswordReset()
+        {
+            NoCache(); var p = CurrentPasswordReset();
+            if (p == null) { SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục đã hết hạn. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            if (p.Verified) { if (p.ResetUntilUtc > DateTime.UtcNow) return RedirectToAction("ResetPassword"); TempData["ResetNotice"] = "Phiên khôi phục đã hết hạn. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); ViewBag.CodeAvailable = p.Mac != null && p.CodeExpiresUtc > DateTime.UtcNow;
+            ViewBag.CodeExpiresUtc = p.CodeExpiresUtc.ToString("o"); ViewBag.ResendUtc = p.ResendUtc.ToString("o"); ViewBag.ServerUtc = DateTime.UtcNow.ToString("o"); return View();
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> VerifyPasswordReset(string code, string flow)
+        {
+            NoCache(); var p = CurrentPasswordReset();
+            if (p == null) { TempData["ResetNotice"] = "Phiên khôi phục đã hết hạn. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            if (!ValidResetFlow(p, flow)) { TempData["ResetNotice"] = "Phiên khôi phục đã thay đổi. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            await p.Gate.WaitAsync();
+            try { var error = PasswordResetOtp.CheckLocked(p, code, Request.UserHostAddress); if (error != null) { TempData["ResetOtpError"] = error; return RedirectToAction("VerifyPasswordReset"); } return RedirectToAction("ResetPassword"); }
+            finally { p.Gate.Release(); }
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ResendPasswordReset(string flow)
+        {
+            NoCache(); var timer = System.Diagnostics.Stopwatch.StartNew(); var p = CurrentPasswordReset();
+            if (p == null) { TempData["ResetNotice"] = "Phiên khôi phục đã hết hạn. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            if (!ValidResetFlow(p, flow)) { TempData["ResetNotice"] = "Phiên khôi phục đã thay đổi. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            var sendResult = await PasswordResetOtp.SendAsync(p, Request.UserHostAddress); await PadResetResponseAsync(timer);
+            TempData["ResetNotice"] = sendResult == "wait" ? "Vui lòng đợi trước khi gửi lại mã." : sendResult == "limit" ? "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau." : ResetMessage; return RedirectToAction("VerifyPasswordReset");
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ChangeResetEmail(string flow)
+        {
+            NoCache(); var p = CurrentPasswordReset(); if (ValidResetFlow(p, flow)) { await RemoveResetAsync(p); SetResetCookie(null); } else TempData["ResetNotice"] = "Phiên khôi phục đã thay đổi. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword");
+        }
+        private string ResetFlow(PasswordResetSession p) { return RegistrationOtp.Key("password-reset-tab\n" + p.Token); }
+        private bool ValidResetFlow(PasswordResetSession p, string flow) { return p != null && AuthSessions.FixedTimeEquals(ResetFlow(p), flow); }
+        private bool ValidResetGrant(PasswordResetSession p) { return p != null && PasswordResetOtp.Get(p.Token) == p && p.Verified && p.UserId.HasValue && p.ResetUntilUtc > DateTime.UtcNow; }
+        [HttpGet]
+        public ActionResult ResetPassword()
+        {
+            NoCache(); var p = CurrentPasswordReset(); if (!ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); return View(new ResetPasswordViewModel());
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ResetPassword(ResetPasswordViewModel model, string flow)
+        {
+            NoCache(); var p = CurrentPasswordReset();
+            if (p == null) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            if (!ValidResetFlow(p, flow)) { TempData["ResetNotice"] = "Phiên khôi phục đã thay đổi. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            await p.Gate.WaitAsync();
+            try {
+                if (!ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); model = model ?? new ResetPasswordViewModel();
+                if (string.IsNullOrEmpty(model.ConfirmPassword) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal)) ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
+                if (!ModelState.IsValid) return View(model);
+                try {
+                    using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
+                    using (var db = new DatabaseDataContext()) {
+                        var user = (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId where u.UserId == p.UserId.Value && u.IsActive && u.RoleId == p.RoleId && r.RoleName == "CUSTOMER" select new { u.UserId, u.Email, u.FullName, u.Password }).FirstOrDefault();
+                        if (user == null || !string.Equals(user.Email, p.DeliveryEmail, StringComparison.OrdinalIgnoreCase) || !AuthSessions.FixedTimeEquals(PasswordResetOtp.Fingerprint(user.Password), p.PasswordFingerprint)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                        if (!PasswordPolicy.IsValid(model.Password, user.Email, user.FullName)) ModelState.AddModelError("Password", "Mật khẩu cần 8–255 ký tự, gồm chữ hoa, chữ thường, chữ số, ký tự đặc biệt và không dùng mật khẩu phổ biến hoặc thông tin tài khoản.");
+                        else if (PasswordHash.Verify(user.Password, model.Password)) ModelState.AddModelError("Password", "Mật khẩu mới phải khác mật khẩu hiện tại.");
+                        if (!ModelState.IsValid) return View(model);
+                        var replacement = PasswordHash.Create(model.Password);
+                        if (!ValidResetGrant(p)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                        var updated = db.ExecuteCommand("UPDATE dbo.Users SET Password={0} WHERE UserId={1} AND IsActive=1 AND RoleId={2} AND Email COLLATE Latin1_General_100_BIN2 = {4} COLLATE Latin1_General_100_BIN2 AND DATALENGTH(Email)=DATALENGTH(CONVERT(varchar(255),{4})) AND EXISTS (SELECT 1 FROM dbo.Roles r WHERE r.RoleId=dbo.Users.RoleId AND r.RoleName='CUSTOMER') AND ((Password COLLATE Latin1_General_100_BIN2 = {3} COLLATE Latin1_General_100_BIN2 AND DATALENGTH(Password)=DATALENGTH({3})) OR (Password IS NULL AND {3} IS NULL))", replacement, p.UserId.Value, p.RoleId, user.Password, user.Email);
+                        if (updated != 1 || !ValidResetGrant(p)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                        scope.Complete();
+                    }
+                    PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["PasswordResetComplete"] = true;
+                    try { await EmailService.SendPasswordChangedAsync(p.DeliveryEmail, p.FullName, DateTime.UtcNow); }
+                    catch (Exception) { System.Diagnostics.Trace.TraceWarning("Password change notification delivery failed."); }
+                    return RedirectToAction("PasswordResetSuccess");
+                } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException || ex is TransactionException) { ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại."); return View(model); }
+            } finally { p.Gate.Release(); }
+        }
+        [HttpGet]
+        public ActionResult PasswordResetSuccess()
+        {
+            NoCache(); if (!(TempData.Peek("PasswordResetComplete") is bool) || !(bool)TempData.Peek("PasswordResetComplete")) return RedirectToAction("ForgotPassword"); return View();
+        }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Logout()
         {
@@ -233,7 +345,7 @@ namespace webstie_BanSach.Controllers
             };
             Response.Cookies.Add(cookie);
         }
-        private static bool ValidEmail(string value) { try { var email = new MailAddress(value); return string.Equals(email.Address, value, StringComparison.OrdinalIgnoreCase); } catch (FormatException) { return false; } }
+        private static bool ValidEmail(string value) { try { var email = new MailAddress(value); return string.Equals(email.Address, value, StringComparison.OrdinalIgnoreCase); } catch (Exception ex) when (ex is FormatException || ex is ArgumentException) { return false; } }
         private void NoCache() { Response.Cache.SetCacheability(HttpCacheability.NoCache); Response.Cache.SetNoStore(); }
     }
 }
