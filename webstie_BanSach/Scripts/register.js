@@ -1,0 +1,9 @@
+(function () {
+    'use strict';
+    var form = document.getElementById('register-form'), password = document.getElementById('reg-password'), confirm = document.getElementById('reg-confirm'), button = document.getElementById('reg-submit'), caps = document.getElementById('reg-caps');
+    Array.prototype.forEach.call(document.querySelectorAll('.reg-toggle'), function (toggle) { toggle.addEventListener('click', function () { var input = document.getElementById(toggle.getAttribute('data-target')); var show = input.type === 'password'; input.type = show ? 'text' : 'password'; toggle.textContent = show ? 'Ẩn' : 'Hiện'; toggle.setAttribute('aria-pressed', show ? 'true' : 'false'); }); });
+    [password, confirm].forEach(function (input) { input.addEventListener('keyup', function (e) { if (e.getModifierState) caps.hidden = !e.getModifierState('CapsLock'); }); input.addEventListener('blur', function () { caps.hidden = true; }); });
+    password.addEventListener('input', function () { var v = password.value, types = [/[a-z]/.test(v), /[A-Z]/.test(v), /[0-9]/.test(v), /[^a-zA-Z0-9]/.test(v)].filter(Boolean).length; document.getElementById('reg-strength').textContent = !v ? '' : v.length < 8 ? 'Mật khẩu quá ngắn.' : (v.length >= 16 || (v.length >= 12 && types >= 3)) ? 'Độ mạnh: tốt' : 'Độ mạnh: nên tăng độ dài hoặc đa dạng ký tự'; });
+    form.addEventListener('submit', function (event) { if (!form.checkValidity()) { event.preventDefault(); form.reportValidity(); return; } if (password.value !== confirm.value) { event.preventDefault(); confirm.setCustomValidity('Mật khẩu xác nhận không khớp.'); confirm.reportValidity(); return; } button.disabled = true; button.querySelector('.login-spinner').hidden = false; });
+    confirm.addEventListener('input', function () { confirm.setCustomValidity(''); }); window.addEventListener('pageshow', function () { button.disabled = false; button.querySelector('.login-spinner').hidden = true; });
+}());

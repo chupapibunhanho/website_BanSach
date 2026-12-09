@@ -58,6 +58,7 @@
     <Reference Include="System.Web.ApplicationServices" />
     <Reference Include="System.ComponentModel.DataAnnotations" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Transactions" />
     <Reference Include="System.Runtime.Caching" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Web.Http, Version=5.2.9.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
@@ -134,6 +135,8 @@
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
+    <Compile Include="Security\PasswordHash.cs" />
+    <Compile Include="ViewModels\RegisterViewModel.cs" />
     <Compile Include="ViewModels\LoginViewModel.cs" />
     <Compile Include="Controllers\BookController.cs" />
     <Compile Include="ViewModels\BookListViewModel.cs" />
@@ -401,6 +404,9 @@
     <Content Include="Content\Site.css" />
     <Content Include="Content\customer.css" />
     <Content Include="Content\login.css" />
+    <Content Include="Content\register.css" />
+    <Content Include="Scripts\register.js" />
+    <Content Include="Views\Account\Register.cshtml" />
     <Content Include="Content\Images\auth\library-reading.jpg" Condition="Exists('Content\Images\auth\library-reading.jpg')" />
     <Content Include="Content\home.css" />
     <Content Include="Content\home-components.css" />

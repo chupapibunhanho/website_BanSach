@@ -1,0 +1,20 @@
+@model webstie_BanSach.ViewModels.RegisterViewModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Đăng ký - Nhà Sách Online</title>
+<link rel="stylesheet" href="@Url.Content("~/Content/login.css")" /><link rel="stylesheet" href="@Url.Content("~/Content/register.css")" /></head><body>
+<main class="login-shell register-shell">@Html.Partial("_AuthWelcome")<section class="login-panel"><div class="login-form-wrap">
+<a class="login-back" href="@Url.Action("Index", "Home")">← Quay về trang chủ</a>
+<h2>Tạo tài khoản</h2><p class="login-subtitle">Bắt đầu hành trình đọc sách cùng chúng tôi.</p>
+<form method="post" action="@Url.Action("Register", "Account")" id="register-form" novalidate>
+@Html.AntiForgeryToken()
+@if (!ViewData.ModelState.IsValid && ViewData.ModelState[""] != null) { <div class="login-alert" role="alert">@Html.ValidationSummary(true)</div> }
+<label for="reg-name">Họ và tên <span class="required">*</span></label><div class="reg-field"><span aria-hidden="true">♙</span><input id="reg-name" name="FullName" value="@Model.FullName" maxlength="128" autocomplete="name" required /></div><span class="login-error">@Html.ValidationMessage("FullName")</span>
+<label for="reg-email">Email <span class="required">*</span></label><div class="reg-field"><span aria-hidden="true">✉</span><input id="reg-email" name="Email" type="email" value="@Model.Email" maxlength="255" autocomplete="email" required /></div><span class="login-error">@Html.ValidationMessage("Email")</span>
+<label for="reg-phone">Số điện thoại <small>(không bắt buộc)</small></label><div class="reg-field"><span aria-hidden="true">☎</span><input id="reg-phone" name="Phone" type="tel" value="@Model.Phone" maxlength="12" autocomplete="tel" /></div><span class="login-error">@Html.ValidationMessage("Phone")</span><p class="reg-note">Số điện thoại chưa được lưu trong hồ sơ tài khoản.</p>
+<label for="reg-password">Mật khẩu <span class="required">*</span></label><div class="login-password reg-field"><span aria-hidden="true">♢</span><input id="reg-password" name="Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" required /><button type="button" class="reg-toggle" data-target="reg-password" aria-label="Hiện mật khẩu">Hiện</button></div><span class="login-error">@Html.ValidationMessage("Password")</span><span id="reg-strength" class="reg-note" aria-live="polite"></span>
+<label for="reg-confirm">Xác nhận mật khẩu <span class="required">*</span></label><div class="login-password reg-field"><span aria-hidden="true">♢</span><input id="reg-confirm" name="ConfirmPassword" type="password" maxlength="255" autocomplete="new-password" required /><button type="button" class="reg-toggle" data-target="reg-confirm" aria-label="Hiện mật khẩu xác nhận">Hiện</button></div><span class="login-error">@Html.ValidationMessage("ConfirmPassword")</span><span id="reg-caps" class="login-hint" hidden>Caps Lock đang bật.</span>
+<label class="login-remember"><input type="checkbox" name="AgreeTerms" value="true" @(Model.AgreeTerms ? "checked" : "") required /> Tôi đồng ý Điều khoản sử dụng và Chính sách bảo mật <span class="required">*</span></label><p class="reg-note">Nội dung điều khoản và chính sách đang được cập nhật.</p><span class="login-error">@Html.ValidationMessage("AgreeTerms")</span>
+<button class="login-submit" id="reg-submit" type="submit"><span class="login-spinner" hidden></span>Đăng ký tài khoản</button></form>
+<p class="login-register">Đã có tài khoản? <a href="@Url.Action("Login", "Account")">Đăng nhập</a></p>
+</div></section></main><script src="@Url.Content("~/Scripts/register.js")"></script></body></html>

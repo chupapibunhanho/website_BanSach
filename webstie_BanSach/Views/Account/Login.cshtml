@@ -8,6 +8,7 @@
         @Html.Partial("_AuthWelcome")
         <section class="login-panel"><div class="login-form-wrap">
             <a class="login-back" href="@Url.Action("Index", "Home")">← Quay về trang chủ</a>
+            @if (TempData["RegistrationSuccess"] != null) { <div class="login-alert" role="status">@TempData["RegistrationSuccess"]</div> }
             <h2>Chào mừng trở lại</h2><p class="login-subtitle">Đăng nhập để tiếp tục hành trình đọc sách.</p>
             <form method="post" action="@Url.Action("Login", "Account")" id="login-form" data-status-url="@Url.Action("LoginStatus", "Account")" novalidate>
                 @Html.AntiForgeryToken()<input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
@@ -21,7 +22,7 @@
                 <label class="login-remember"><input type="checkbox" name="RememberMe" value="true" @(Model.RememberMe ? "checked" : "") /> Ghi nhớ đăng nhập</label>
                 <button type="submit" class="login-submit" id="login-submit"><span class="login-spinner" hidden></span><span>Đăng nhập</span></button>
             </form>
-            <p class="login-register">Bạn chưa có tài khoản? <span class="login-disabled" aria-disabled="true" title="Chức năng chưa khả dụng">Đăng ký</span></p>
+            <p class="login-register">Bạn chưa có tài khoản? <a href="@Url.Action("Register", "Account")">Đăng ký</a></p>
         </div></section>
     </main>
     <script src="@Url.Content("~/Scripts/login.js")"></script>

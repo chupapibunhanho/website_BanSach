@@ -1,6 +1,9 @@
 using System;
 using System.Linq;
 using System.Net.Mail;
+using System.Runtime.Caching;
+using System.Text.RegularExpressions;
+using System.Transactions;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.SessionState;
@@ -43,7 +46,7 @@ namespace webstie_BanSach.Controllers
                 {
                     var user = (from u in db.Users join role in db.Roles on u.RoleId equals role.RoleId
                                 where u.Email == model.Email select new { u.UserId, u.Password, u.IsActive, role.RoleName }).FirstOrDefault();
-                    var passwordMatches = AuthSessions.FixedTimeEquals(user == null ? "" : user.Password, model.Password);
+                    var passwordMatches = PasswordHash.Verify(user == null ? "" : user.Password, model.Password);
                     var roleName = user == null ? "" : user.RoleName;
                     var allowed = string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase);
                     if (user == null || !passwordMatches || !user.IsActive || !allowed)
@@ -74,6 +77,62 @@ namespace webstie_BanSach.Controllers
             if (email.Length > 255 || !ValidEmail(email)) return Json(new { locked = false });
             var status = AuthSessions.Status(email, Request.UserHostAddress ?? "");
             return Json(new { locked = status.Locked, untilUtc = status.Locked ? status.LockedUntilUtc.ToString("o") : null, serverUtc = DateTime.UtcNow.ToString("o") });
+        }
+        private static readonly object RegistrationSync = new object();
+        private static readonly MemoryCache RegistrationAttempts = new MemoryCache("RegistrationAttempts");
+        private static bool RegistrationAllowed(string ip)
+        {
+            lock (RegistrationSync) {
+                var key = ip ?? ""; var count = (int?)(RegistrationAttempts.Get(key)) ?? 0;
+                if (count >= 10) return false;
+                if (count == 0) RegistrationAttempts.Set(key, 1, DateTimeOffset.UtcNow.AddMinutes(15));
+                else { var policy = new CacheItemPolicy { AbsoluteExpiration = DateTimeOffset.UtcNow.AddMinutes(15) }; RegistrationAttempts.Set(key, count + 1, policy); }
+                return true;
+            }
+        }
+
+        [HttpGet]
+        public ActionResult Register()
+        {
+            NoCache();
+            if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), null);
+            return View(new RegisterViewModel());
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult Register(RegisterViewModel model)
+        {
+            NoCache();
+            if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), null);
+            model = model ?? new RegisterViewModel();
+            model.FullName = (model.FullName ?? "").Trim(); model.Email = (model.Email ?? "").Trim().ToLowerInvariant(); model.Phone = (model.Phone ?? "").Trim();
+            if (!RegistrationAllowed(Request.UserHostAddress)) { ModelState.AddModelError("", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."); return View(model); }
+            if (model.FullName.Length == 0 || model.FullName.Length > 128) ModelState.AddModelError("FullName", "Vui lòng nhập họ tên tối đa 128 ký tự.");
+            if (model.Email.Length == 0 || model.Email.Length > 255 || !ValidEmail(model.Email) || model.Email.Any(c => c > 127)) ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ.");
+            if (model.Phone.Length > 0 && !Regex.IsMatch(model.Phone, @"^(?:0|\+84)[0-9]{9}$")) ModelState.AddModelError("Phone", "Vui lòng nhập số điện thoại Việt Nam hợp lệ.");
+            if (model.Password == null || model.Password.Length < 8 || model.Password.Length > 255) ModelState.AddModelError("Password", "Mật khẩu phải có từ 8 đến 255 ký tự.");
+            if (string.IsNullOrEmpty(model.ConfirmPassword) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal)) ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
+            if (!model.AgreeTerms) ModelState.AddModelError("AgreeTerms", "Vui lòng đồng ý trước khi đăng ký.");
+            if (!ModelState.IsValid) return View(model);
+            try {
+                var hash = PasswordHash.Create(model.Password);
+                using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
+                using (var db = new DatabaseDataContext()) {
+                    if (db.Users.Any(u => u.Email.ToLower() == model.Email)) { ModelState.AddModelError("Email", "Email này không thể sử dụng."); return View(model); }
+                    var role = db.Roles.FirstOrDefault(r => r.RoleName == "CUSTOMER");
+                    if (role == null) throw new InvalidOperationException();
+                    db.Users.InsertOnSubmit(new webstie_BanSach.Models.User { FullName = model.FullName, Email = model.Email, Password = hash, RoleId = role.RoleId, IsActive = true, CreatedAtUtc = DateTime.UtcNow });
+                    db.SubmitChanges(); scope.Complete();
+                }
+                TempData["RegistrationSuccess"] = "Đăng ký thành công. Vui lòng đăng nhập.";
+                return RedirectToAction("Login");
+            } catch (System.Data.SqlClient.SqlException ex) {
+                if (ex.Number == 2601 || ex.Number == 2627) ModelState.AddModelError("Email", "Email này không thể sử dụng.");
+                else ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau.");
+                return View(model);
+            } catch (Exception ex) when (ex is InvalidOperationException || ex is TransactionException) {
+                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View(model);
+            }
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Logout()
