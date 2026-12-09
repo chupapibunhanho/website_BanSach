@@ -1,5 +1,5 @@
 @{ Layout = null; var invalid = TempData["OtpInvalid"] != null; }
-<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Xác thực email - Nhà Sách Online</title><link rel="stylesheet" href="@Url.Content("~/Content/login.css")"/><link rel="stylesheet" href="@Url.Content("~/Content/register.css")"/></head><body>
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Xác thực email - Nhà Sách Online</title><link rel="stylesheet" href="@Url.Content("~/Content/login.css")?v=auth-links-20261210"/><link rel="stylesheet" href="@Url.Content("~/Content/register.css")"/></head><body>
 <main class="login-shell register-shell">@Html.Partial("_AuthWelcome")<section class="login-panel"><div class="login-form-wrap">
 @Html.Partial("_RegistrationStepper", 2)
 <div class="otp-icon" aria-hidden="true">✉</div><h2>Xác thực email</h2><p class="login-subtitle">Nhập mã 6 chữ số đã gửi đến <strong>@ViewBag.MaskedEmail</strong>.</p>
@@ -9,6 +9,6 @@
 @for (var i = 0; i < 6; i++) { <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chữ số @(i + 1)" autocomplete="@(i == 0 ? "one-time-code" : "off")" /> }
 </div><input type="hidden" name="code" id="otp-code" disabled/><noscript><label for="otp-fallback">Mã gồm 6 chữ số</label><input id="otp-fallback" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></noscript><p class="reg-note" id="otp-expiry"></p>
 <button class="login-submit" type="submit" @(!(bool)ViewBag.CodeAvailable ? "disabled" : "")><span class="login-spinner" hidden></span>Xác thực tài khoản</button></form>
-<form id="resend-form" method="post" action="@Url.Action("ResendRegistrationCode", "Account")">@Html.AntiForgeryToken()<button type="submit" id="resend-button" class="otp-link"><span class="login-spinner" hidden></span>Gửi lại mã OTP</button> <span id="resend-timer" class="reg-note"></span></form>
-<form method="post" action="@Url.Action("EditRegistration", "Account")">@Html.AntiForgeryToken()<button type="submit" class="otp-link">← Quay lại chỉnh sửa thông tin đăng ký</button></form>
+<form id="resend-form" method="post" action="@Url.Action("ResendRegistrationCode", "Account")">@Html.AntiForgeryToken()<button type="submit" id="resend-button" class="otp-link auth-text-link"><span class="login-spinner" hidden></span>Gửi lại mã OTP</button> <span id="resend-timer" class="reg-note"></span></form>
+<form method="post" action="@Url.Action("EditRegistration", "Account")">@Html.AntiForgeryToken()<button type="submit" class="otp-link auth-text-link">← Quay lại chỉnh sửa thông tin đăng ký</button></form>
 </div></section></main><script src="@Url.Content("~/Scripts/registration-otp.js")"></script></body></html>

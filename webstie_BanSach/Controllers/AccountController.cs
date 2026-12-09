@@ -203,10 +203,17 @@ namespace webstie_BanSach.Controllers
         }
         private async Task RemoveResetAsync(PasswordResetSession p) { if (p == null) return; await p.Gate.WaitAsync(); try { PasswordResetOtp.Remove(p); } finally { p.Gate.Release(); } }
         private static async Task PadResetResponseAsync(System.Diagnostics.Stopwatch watch) { var delay = 2000 - (int)watch.ElapsedMilliseconds; if (delay > 0) await Task.Delay(delay); }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult ForwardForgotPassword(string email)
+        {
+            NoCache();
+            TempData["ForgotPasswordPrefill"] = email != null && email.Length <= 255 ? email : "";
+            return RedirectToAction("ForgotPassword");
+        }
         [HttpGet]
         public ActionResult ForgotPassword()
         {
-            NoCache(); return View(new ForgotPasswordViewModel());
+            NoCache(); return View(new ForgotPasswordViewModel { Email = TempData["ForgotPasswordPrefill"] as string ?? "" });
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ForgotPassword(ForgotPasswordViewModel model)

@@ -31,5 +31,12 @@
         if (!valid) { event.preventDefault(); (!email.value || !email.validity.valid ? email : password).focus(); return; }
         button.disabled = true; button.querySelector('.login-spinner').hidden = false;
     });
+    var forgotLink = document.getElementById('forgot-password-link'), forwardForm = document.getElementById('forgot-password-forward');
+    forgotLink.addEventListener('click', function (event) {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        document.getElementById('forgot-forward-email').value = email.value;
+        forwardForm.submit();
+    });
     window.addEventListener('pageshow', function () { button.querySelector('.login-spinner').hidden = true; checkStatus(); });
 })();
