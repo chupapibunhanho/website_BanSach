@@ -4,6 +4,8 @@ using System.Net.Mail;
 using System.Runtime.Caching;
 using System.Text.RegularExpressions;
 using System.Transactions;
+using System.Threading.Tasks;
+using webstie_BanSach.Services;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.SessionState;
@@ -100,7 +102,7 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public ActionResult Register(RegisterViewModel model)
+        public async Task<ActionResult> Register(RegisterViewModel model)
         {
             NoCache();
             if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), null);
@@ -115,24 +117,74 @@ namespace webstie_BanSach.Controllers
             if (!model.AgreeTerms) ModelState.AddModelError("AgreeTerms", "Vui lòng đồng ý trước khi đăng ký.");
             if (!ModelState.IsValid) return View(model);
             try {
-                var hash = PasswordHash.Create(model.Password);
-                using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
                 using (var db = new DatabaseDataContext()) {
                     if (db.Users.Any(u => u.Email.ToLower() == model.Email)) { ModelState.AddModelError("Email", "Email này không thể sử dụng."); return View(model); }
-                    var role = db.Roles.FirstOrDefault(r => r.RoleName == "CUSTOMER");
-                    if (role == null) throw new InvalidOperationException();
-                    db.Users.InsertOnSubmit(new webstie_BanSach.Models.User { FullName = model.FullName, Email = model.Email, Password = hash, RoleId = role.RoleId, IsActive = true, CreatedAtUtc = DateTime.UtcNow });
-                    db.SubmitChanges(); scope.Complete();
                 }
-                TempData["RegistrationSuccess"] = "Đăng ký thành công. Vui lòng đăng nhập.";
-                return RedirectToAction("Login");
-            } catch (System.Data.SqlClient.SqlException ex) {
-                if (ex.Number == 2601 || ex.Number == 2627) ModelState.AddModelError("Email", "Email này không thể sử dụng.");
-                else ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau.");
-                return View(model);
-            } catch (Exception ex) when (ex is InvalidOperationException || ex is TransactionException) {
+                var hash = PasswordHash.Create(model.Password);
+                var pending = RegistrationOtp.Create(model.Email, model.FullName, hash, Request.UserHostAddress);
+                if (pending == null) { ModelState.AddModelError("", "Hiện có quá nhiều yêu cầu. Vui lòng thử lại sau."); return View(model); }
+                var error = await RegistrationOtp.SendAsync(pending, Request.UserHostAddress);
+                if (error != null) { RegistrationOtp.Remove(pending); ModelState.AddModelError("", error); return View(model); }
+                RegistrationOtp.Remove(CurrentRegistration());
+                var cookie = new HttpCookie("bookstore_registration", pending.Token) { HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Expires = pending.ExpiresUtc, Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath };
+                Response.Cookies.Add(cookie);
+                return RedirectToAction("VerifyRegistration");
+            } catch (System.Data.SqlClient.SqlException) {
+                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View(model);
+            } catch (InvalidOperationException) {
                 ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View(model);
             }
+        }
+        private PendingRegistration CurrentRegistration() { var c = Request.Cookies["bookstore_registration"]; return RegistrationOtp.Get(c == null ? null : c.Value); }
+        private void ClearRegistrationCookie() { var cookie = new HttpCookie("bookstore_registration", "") { HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Expires = DateTime.UtcNow.AddDays(-1), Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath }; Response.Cookies.Add(cookie); }
+        [HttpGet]
+        public ActionResult VerifyRegistration()
+        {
+            NoCache(); var p = CurrentRegistration();
+            if (p == null) { TempData["RegistrationError"] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại."; ClearRegistrationCookie(); return RedirectToAction("Register"); }
+            ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); ViewBag.CodeExpiresUtc = p.CodeExpiresUtc.ToString("o"); ViewBag.ResendUtc = p.ResendUtc.ToString("o"); ViewBag.ServerUtc = DateTime.UtcNow.ToString("o");
+            return View();
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ResendRegistrationCode()
+        {
+            NoCache(); var p = CurrentRegistration();
+            if (p == null) { TempData["RegistrationError"] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại."; return RedirectToAction("Register"); }
+            var error = await RegistrationOtp.SendAsync(p, Request.UserHostAddress);
+            TempData["OtpMessage"] = error ?? "Đã gửi mã xác thực mới.";
+            return RedirectToAction("VerifyRegistration");
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> EditRegistration()
+        {
+            NoCache(); var p = CurrentRegistration();
+            if (p != null) { await p.Gate.WaitAsync(); try { RegistrationOtp.Remove(p); } finally { p.Gate.Release(); } }
+            ClearRegistrationCookie(); return RedirectToAction("Register");
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> VerifyRegistration(string code)
+        {
+            NoCache(); var p = CurrentRegistration();
+            if (p == null) { TempData["RegistrationError"] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại."; return RedirectToAction("Register"); }
+            await p.Gate.WaitAsync();
+            try {
+                var error = RegistrationOtp.CheckLocked(p, code, Request.UserHostAddress);
+                if (error != null) { TempData["OtpMessage"] = error; return RedirectToAction("VerifyRegistration"); }
+                try {
+                    using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
+                    using (var db = new DatabaseDataContext()) {
+                        if (db.Users.Any(u => u.Email.ToLower() == p.Email)) { RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationError"] = "Email này không thể sử dụng."; return RedirectToAction("Register"); }
+                        var role = db.Roles.FirstOrDefault(r => r.RoleName == "CUSTOMER");
+                        if (role == null) throw new InvalidOperationException();
+                        db.Users.InsertOnSubmit(new webstie_BanSach.Models.User { FullName = p.FullName, Email = p.Email, Password = p.PasswordHash, RoleId = role.RoleId, IsActive = true, CreatedAtUtc = DateTime.UtcNow });
+                        db.SubmitChanges(); scope.Complete();
+                    }
+                    RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationSuccess"] = "Đăng ký thành công. Vui lòng đăng nhập."; return RedirectToAction("Login");
+                } catch (System.Data.SqlClient.SqlException ex) {
+                    if (ex.Number == 2601 || ex.Number == 2627) { RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationError"] = "Email này không thể sử dụng."; return RedirectToAction("Register"); }
+                    TempData["OtpMessage"] = "Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại."; return RedirectToAction("VerifyRegistration");
+                } catch (Exception ex) when (ex is InvalidOperationException || ex is TransactionException) { TempData["OtpMessage"] = "Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại."; return RedirectToAction("VerifyRegistration"); }
+            } finally { p.Gate.Release(); }
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Logout()

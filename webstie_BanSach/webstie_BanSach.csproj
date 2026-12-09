@@ -136,6 +136,8 @@
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
     <Compile Include="Security\PasswordHash.cs" />
+    <Compile Include="Services\EmailService.cs" />
+    <Compile Include="Services\RegistrationOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />
     <Compile Include="ViewModels\LoginViewModel.cs" />
     <Compile Include="Controllers\BookController.cs" />
@@ -407,6 +409,8 @@
     <Content Include="Content\register.css" />
     <Content Include="Scripts\register.js" />
     <Content Include="Views\Account\Register.cshtml" />
+    <Content Include="Views\Account\VerifyRegistration.cshtml" />
+    <Content Include="Scripts\registration-otp.js" />
     <Content Include="Content\Images\auth\library-reading.jpg" Condition="Exists('Content\Images\auth\library-reading.jpg')" />
     <Content Include="Content\home.css" />
     <Content Include="Content\home-components.css" />

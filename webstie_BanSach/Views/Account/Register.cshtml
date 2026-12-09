@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="@Url.Content("~/Content/login.css")" /><link rel="stylesheet" href="@Url.Content("~/Content/register.css")" /></head><body>
 <main class="login-shell register-shell">@Html.Partial("_AuthWelcome")<section class="login-panel"><div class="login-form-wrap">
 <a class="login-back" href="@Url.Action("Index", "Home")">← Quay về trang chủ</a>
+<p class="otp-steps">① Thông tin　›　② Xác thực　›　③ Hoàn tất</p>
+@if (TempData["RegistrationError"] != null) { <div class="login-alert" role="alert">@TempData["RegistrationError"]</div> }
 <h2>Tạo tài khoản</h2><p class="login-subtitle">Bắt đầu hành trình đọc sách cùng chúng tôi.</p>
 <form method="post" action="@Url.Action("Register", "Account")" id="register-form" novalidate>
 @Html.AntiForgeryToken()
@@ -15,6 +17,6 @@
 <label for="reg-password">Mật khẩu <span class="required">*</span></label><div class="login-password reg-field"><span aria-hidden="true">♢</span><input id="reg-password" name="Password" type="password" minlength="8" maxlength="255" autocomplete="new-password" required /><button type="button" class="reg-toggle" data-target="reg-password" aria-label="Hiện mật khẩu">Hiện</button></div><span class="login-error">@Html.ValidationMessage("Password")</span><span id="reg-strength" class="reg-note" aria-live="polite"></span>
 <label for="reg-confirm">Xác nhận mật khẩu <span class="required">*</span></label><div class="login-password reg-field"><span aria-hidden="true">♢</span><input id="reg-confirm" name="ConfirmPassword" type="password" maxlength="255" autocomplete="new-password" required /><button type="button" class="reg-toggle" data-target="reg-confirm" aria-label="Hiện mật khẩu xác nhận">Hiện</button></div><span class="login-error">@Html.ValidationMessage("ConfirmPassword")</span><span id="reg-caps" class="login-hint" hidden>Caps Lock đang bật.</span>
 <label class="login-remember"><input type="checkbox" name="AgreeTerms" value="true" @(Model.AgreeTerms ? "checked" : "") required /> Tôi đồng ý Điều khoản sử dụng và Chính sách bảo mật <span class="required">*</span></label><p class="reg-note">Nội dung điều khoản và chính sách đang được cập nhật.</p><span class="login-error">@Html.ValidationMessage("AgreeTerms")</span>
-<button class="login-submit" id="reg-submit" type="submit"><span class="login-spinner" hidden></span>Đăng ký tài khoản</button></form>
+<button class="login-submit" id="reg-submit" type="submit"><span class="login-spinner" hidden></span>Gửi mã xác thực</button></form>
 <p class="login-register">Đã có tài khoản? <a href="@Url.Action("Login", "Account")">Đăng nhập</a></p>
 </div></section></main><script src="@Url.Content("~/Scripts/register.js")"></script></body></html>

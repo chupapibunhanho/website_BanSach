@@ -8,3 +8,10 @@
 .reg-note { display: block; margin: 0 0 12px; color: #64748b; font-size: .8rem; line-height: 1.4; }
 .required { color: #b91c1c; }.register-shell .login-remember { margin-bottom: 6px !important; align-items: flex-start; }
 @media(max-width:767px) { .register-shell .login-panel { padding: 28px 20px; } }
+.otp-steps { color:#64748b; font-size:.8rem; margin-bottom:24px; line-height:1.6; }
+.otp-icon { color:#4f46e5; background:#eef2ff; width:56px; height:56px; border-radius:16px; display:grid; place-items:center; font-size:28px; margin-bottom:18px; }
+.otp-input { width:100%; height:60px; border:1px solid #c7d2fe; border-radius:9px; text-align:center; font-size:1.65rem; letter-spacing:.5em; padding-left:.5em; font-variant-numeric:tabular-nums; }
+.otp-link { border:0; background:none; padding:12px 0; color:#4f46e5; cursor:pointer; font:inherit; }
+.otp-link:disabled { color:#94a3b8; cursor:wait; }
+#resend-timer { display:inline; }
+.otp-input { background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(16.666% - 1px), #e0e7ff calc(16.666% - 1px), #e0e7ff 16.666%); font-family: monospace; }
