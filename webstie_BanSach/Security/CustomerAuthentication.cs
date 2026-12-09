@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.Caching;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -23,19 +24,31 @@ namespace webstie_BanSach.Security
     {
         private static readonly object Sync = new object();
         private const string SessionPrefix = "auth:session:";
-        private sealed class Attempt { public int Count; public DateTime UntilUtc; }
+        private sealed class Attempt { public int Count; public DateTime LockedUntilUtc; }
+        private static readonly MemoryCache Attempts = new MemoryCache("LoginAttempts");
+        private static readonly object[] AttemptLocks = Enumerable.Range(0, 128).Select(_ => new object()).ToArray();
         private static string Digest(string value) { using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(value ?? ""))); }
-        private static string AccountKey(string email) { return "auth:account:" + Digest((email ?? "").ToLowerInvariant()); }
-        private static string IpKey(string ip) { return "auth:ip:" + Digest(ip ?? ""); }
-        private static bool Blocked(string key, int limit) { var state = HttpRuntime.Cache[key] as Attempt; return state != null && state.UntilUtc > DateTime.UtcNow && state.Count >= limit; }
-        public static bool IsLimited(string email, string ip) { lock (Sync) return Blocked(AccountKey(email), 5) || Blocked(IpKey(ip), 30); }
-        private static void Increment(string key) {
-            var now = DateTime.UtcNow; var state = HttpRuntime.Cache[key] as Attempt;
-            if (state == null || state.UntilUtc <= now) state = new Attempt { UntilUtc = now.AddMinutes(5) };
-            state.Count++; HttpRuntime.Cache.Insert(key, state, null, state.UntilUtc, System.Web.Caching.Cache.NoSlidingExpiration);
+        private static string IpKey(string ip) { return "ip:" + Digest(ip ?? ""); }
+        private static string AttemptKey(string email, string ip) { return Digest((email ?? "").Trim().ToLowerInvariant() + "\n" + (ip ?? "")); }
+        public static object AttemptLock(string email, string ip) { return AttemptLocks[(AttemptKey(email, ip).GetHashCode() & int.MaxValue) % AttemptLocks.Length]; }
+        public sealed class AttemptStatus { public int Count; public DateTime LockedUntilUtc; public bool Locked { get { return LockedUntilUtc > DateTime.UtcNow; } } }
+        public static AttemptStatus Status(string email, string ip) { lock (AttemptLock(email, ip)) { lock (Sync) { var state = Attempts.Get(AttemptKey(email, ip)) as Attempt; var ipState = Attempts.Get(IpKey(ip)) as Attempt; return new AttemptStatus { Count = state == null ? 0 : state.Count, LockedUntilUtc = ipState != null && (state == null || ipState.LockedUntilUtc > state.LockedUntilUtc) ? ipState.LockedUntilUtc : state == null ? DateTime.MinValue : state.LockedUntilUtc }; } } }
+        public static AttemptStatus Failed(string email, string ip) {
+            lock (AttemptLock(email, ip)) {
+                var key = AttemptKey(email, ip); var now = DateTime.UtcNow; var state = Attempts.Get(key) as Attempt ?? new Attempt();
+                if (state.LockedUntilUtc > now) return new AttemptStatus { Count = state.Count, LockedUntilUtc = state.LockedUntilUtc };
+                lock (Sync) {
+                    var ipKey = IpKey(ip); var ipState = Attempts.Get(ipKey) as Attempt ?? new Attempt();
+                    ipState.Count++; if (ipState.Count >= 30) ipState.LockedUntilUtc = now.AddMinutes(5);
+                    if (ipState.Count == 1 || ipState.Count >= 30) Attempts.Set(ipKey, ipState, new DateTimeOffset(now.AddMinutes(5)));
+                }
+                state.Count++;
+                if (state.Count % 5 == 0) state.LockedUntilUtc = now.AddMinutes(state.Count == 5 ? 5 : state.Count == 10 ? 15 : 30);
+                Attempts.Set(key, state, new DateTimeOffset(now.AddHours(24)));
+                return new AttemptStatus { Count = state.Count, LockedUntilUtc = state.LockedUntilUtc };
+            }
         }
-        public static void Failed(string email, string ip) { lock (Sync) { Increment(AccountKey(email)); Increment(IpKey(ip)); } }
-        public static void Succeeded(string email) { lock (Sync) HttpRuntime.Cache.Remove(AccountKey(email)); }
+        public static void Succeeded(string email, string ip) { lock (AttemptLock(email, ip)) Attempts.Remove(AttemptKey(email, ip)); }
         public static bool FixedTimeEquals(string left, string right) {
             var a = Encoding.UTF8.GetBytes(left ?? ""); var b = Encoding.UTF8.GetBytes(right ?? "");
             var diff = a.Length ^ b.Length; var max = Math.Max(a.Length, b.Length);

@@ -33,7 +33,10 @@ namespace webstie_BanSach.Controllers
             else if (model.Password.Length > 255) ModelState.AddModelError("Password", "Mật khẩu không hợp lệ.");
             if (!ModelState.IsValid) return View(model);
             var ip = Request.UserHostAddress ?? "";
-            if (AuthSessions.IsLimited(model.Email, ip)) { ModelState.AddModelError("", "Tạm thời không thể đăng nhập. Vui lòng thử lại sau vài phút."); return View(model); }
+            lock (AuthSessions.AttemptLock(model.Email, ip))
+            {
+            var status = AuthSessions.Status(model.Email, ip);
+            if (status.Locked) { ViewBag.LockedUntil = status.LockedUntilUtc.ToString("o"); return View(model); }
             try
             {
                 using (var db = new DatabaseDataContext())
@@ -45,9 +48,12 @@ namespace webstie_BanSach.Controllers
                     var allowed = string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase);
                     if (user == null || !passwordMatches || !user.IsActive || !allowed)
                     {
-                        AuthSessions.Failed(model.Email, ip); ModelState.AddModelError("", "Email hoặc mật khẩu không chính xác."); return View(model);
+                        var failed = AuthSessions.Failed(model.Email, ip);
+                        if (failed.Locked) ViewBag.LockedUntil = failed.LockedUntilUtc.ToString("o");
+                        else ModelState.AddModelError("", failed.Count % 5 == 4 ? "Email hoặc mật khẩu không chính xác. Bạn còn 1 lần thử trước khi bị khóa tạm thời." : "Email hoặc mật khẩu không chính xác.");
+                        return View(model);
                     }
-                    AuthSessions.Succeeded(model.Email);
+                    AuthSessions.Succeeded(model.Email, ip);
                     if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
                     AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe);
                     return RedirectAfterLogin(string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase), model.ReturnUrl);
@@ -59,6 +65,16 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult LoginStatus(string email)
+        {
+            NoCache(); email = (email ?? "").Trim();
+            if (email.Length > 255 || !ValidEmail(email)) return Json(new { locked = false });
+            var status = AuthSessions.Status(email, Request.UserHostAddress ?? "");
+            return Json(new { locked = status.Locked, untilUtc = status.Locked ? status.LockedUntilUtc.ToString("o") : null, serverUtc = DateTime.UtcNow.ToString("o") });
+        }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Logout()
         {
