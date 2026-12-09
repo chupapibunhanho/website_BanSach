@@ -410,6 +410,9 @@
     <Content Include="Scripts\register.js" />
     <Content Include="Views\Account\Register.cshtml" />
     <Content Include="Views\Account\VerifyRegistration.cshtml" />
+    <Content Include="Views\Account\RegistrationSuccess.cshtml" />
+    <Content Include="Views\Shared\_RegistrationStepper.cshtml" />
+    <Content Include="Scripts\registration-success.js" />
     <Content Include="Scripts\registration-otp.js" />
     <Content Include="Content\Images\auth\library-reading.jpg" Condition="Exists('Content\Images\auth\library-reading.jpg')" />
     <Content Include="Content\home.css" />

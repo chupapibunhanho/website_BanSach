@@ -1,0 +1,1 @@
+(function () { 'use strict'; var counter = document.getElementById('success-seconds'), link = document.querySelector('.reg-action'), end = Date.now() + 10000; function tick() { var left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); counter.textContent = left; if (!left) { clearInterval(timer); window.location.assign(link.href); } } var timer = setInterval(tick, 250); }());
