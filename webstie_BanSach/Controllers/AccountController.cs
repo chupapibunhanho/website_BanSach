@@ -340,6 +340,54 @@ namespace webstie_BanSach.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        private ActionResult ProfileAccess() {
+            NoCache();
+            if (User == null || !User.Identity.IsAuthenticated)
+                return RedirectToAction("Login", new { returnUrl = Url.Action("Profile", "Account") });
+            if (!(User is CustomerPrincipal) || !User.IsInRole("CUSTOMER")) {
+                Response.SuppressFormsAuthenticationRedirect = true; return new HttpStatusCodeResult(403);
+            }
+            return null;
+        }
+        [HttpGet]
+        public new ActionResult Profile() {
+            var denied = ProfileAccess(); if (denied != null) return denied;
+            try {
+                var profile = new ProfileService().Get(long.Parse(User.Identity.Name));
+                if (profile == null) return RedirectToAction("Login");
+                ViewBag.ProfileSaved = TempData["ProfileSaved"] is bool && (bool)TempData["ProfileSaved"];
+                return View(profile);
+            } catch (Exception e) when (e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) {
+                Response.StatusCode = 503; Response.TrySkipIisCustomErrors = true;
+                return Content("Không thể tải hồ sơ lúc này. Vui lòng thử lại sau.");
+            }
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult UpdateProfile(UpdateProfileRequest request) {
+            var denied = ProfileAccess(); if (denied != null) return denied;
+            var name = ProfileService.NormalizeName(request == null ? null : request.FullName);
+            if (name.Length == 0 || name.Length > 128 || name.Any(char.IsControl))
+                ModelState.AddModelError("FullName", "Vui lòng nhập họ tên hợp lệ, tối đa 128 ký tự.");
+            var service = new ProfileService(); var id = long.Parse(User.Identity.Name);
+            try {
+                if (ModelState.IsValid) {
+                    if (service.UpdateName(id, name)) TempData["ProfileSaved"] = true;
+                    return RedirectToAction("Profile");
+                }
+                var profile = service.Get(id); if (profile == null) return RedirectToAction("Login");
+                profile.FullName = request == null ? "" : request.FullName;
+                return View("Profile", profile);
+            } catch (Exception e) when (e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) {
+                ModelState.AddModelError("", "Không thể lưu hồ sơ hoặc thông tin đã thay đổi. Vui lòng thử lại.");
+                try {
+                    var profile = service.Get(id); if (profile == null) return RedirectToAction("Login");
+                    profile.FullName = request == null ? "" : request.FullName; return View("Profile", profile);
+                } catch (Exception inner) when (inner is System.Data.SqlClient.SqlException || inner is InvalidOperationException || inner is TimeoutException) {
+                    return View("Profile", new ProfileViewModel { FullName = request == null ? "" : request.FullName });
+                }
+            }
+        }
+
         private ActionResult RedirectAfterLogin(bool admin, string returnUrl)
         {
             if (admin) return RedirectToAction("Dashboard", "Dashboard");
@@ -359,7 +407,8 @@ namespace webstie_BanSach.Controllers
             if (relative.IndexOf("..", StringComparison.Ordinal) >= 0) return false;
             return relative == "/" || relative.Equals("/Home", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Home/", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase)
-                || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase);
+                || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/Account/Profile", StringComparison.OrdinalIgnoreCase);
         }
 
         private void SetRememberedEmail(string email, bool remember)

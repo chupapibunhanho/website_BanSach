@@ -79,3 +79,4 @@
 .customer-site .footer-newsletter .btn { height: 38px; border-radius: 0 20px 20px 0; background-color: #4f46e5; border-color: #4f46e5; }
 .customer-site .footer-newsletter .btn:disabled { opacity: 1; }
 .customer-site .site-footer__bottom > div:last-child { flex-wrap: wrap; justify-content: center; }
+.customer-user-avatar{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#eeeaff;color:#5739ce;font-weight:700;font-size:14px;flex:none}

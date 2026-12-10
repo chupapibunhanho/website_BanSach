@@ -1,0 +1,16 @@
+@{
+    var customer = User as webstie_BanSach.Security.CustomerPrincipal;
+    var name = customer == null ? "" : customer.DisplayName;
+}
+<aside class="profile-sidebar" aria-label="Tài khoản khách hàng">
+    <div class="profile-sidebar__identity"><span class="profile-avatar">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(name)</span><div><small>Tài khoản của</small><strong>@name</strong></div></div>
+    <nav class="profile-nav" aria-label="Menu tài khoản">
+        <a class="profile-nav__active" aria-current="page" href="@Url.Action("Profile", "Account")"><i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân</a>
+        <span aria-disabled="true"><i class="bi bi-key" aria-hidden="true"></i> Đổi mật khẩu</span>
+        <span aria-disabled="true"><i class="bi bi-geo-alt" aria-hidden="true"></i> Địa chỉ giao hàng</span>
+        <span aria-disabled="true"><i class="bi bi-bag" aria-hidden="true"></i> Đơn hàng của tôi</span>
+        <span aria-disabled="true"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Voucher của tôi</span>
+        <button type="button" data-bs-toggle="modal" data-bs-target="#profile-logout-modal"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất</button>
+    </nav>
+</aside>
+<div class="modal fade" id="profile-logout-modal" tabindex="-1" aria-labelledby="profile-logout-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="profile-logout-title">Đăng xuất?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">Bạn có muốn đăng xuất khỏi tài khoản?</div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button><form method="post" action="@Url.Action("Logout", "Account")">@Html.AntiForgeryToken()<button class="profile-primary" type="submit">Đăng xuất</button></form></div></div></div></div>
