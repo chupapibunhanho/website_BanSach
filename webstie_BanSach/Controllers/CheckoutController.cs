@@ -19,6 +19,8 @@ namespace webstie_BanSach.Controllers
         public CheckoutQuote Quote;
         public CheckoutEmailVerification Verification;
         public long? OrderId;
+        public long EmailRevision;
+        public string SelectedEmail;
         public System.Collections.Generic.IList<CheckoutAddressOption> Addresses;
     }
     public sealed class CheckoutAddressOption
@@ -78,10 +80,24 @@ namespace webstie_BanSach.Controllers
                 if (a != null) { f.Name = a.Name; f.Phone = a.Phone; f.Address = a.Address; f.City = a.City; }
             }
         }
-        private static bool RegisteredCustomer(string email) {
+        private static bool RegisteredAccount(string email) {
             using (var db = new DatabaseDataContext())
-                return (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId
-                        where u.Email == email && r.RoleName == "CUSTOMER" select u.UserId).Any();
+                return db.Users.Any(u => u.Email == email);
+        }
+        private static string NormalizeEmail(string email) {
+            email = (email ?? "").Trim().ToLowerInvariant();
+            if (email.Length == 0 || email.Length > 255 || email.Any(c => c > 127)) return null;
+            try { return new MailAddress(email).Address == email ? email : null; }
+            catch (Exception e) when (e is FormatException || e is ArgumentException) { return null; }
+        }
+        private bool AccountLookupAllowed(string email) {
+            return RegistrationOtp.Consume("checkout:account-lookup", email, Request.UserHostAddress, 30);
+        }
+        private object OtpResponse(CheckoutOtpStatus status, bool registered, string message = null) {
+            return new { success = true, registered = registered, message = message,
+                serverUtc = status.ServerUtc.ToString("o"), resendUtc = status.ResendUtc > status.ServerUtc ? status.ResendUtc.ToString("o") : null,
+                expiresUtc = status.CodeExpiresUtc > status.ServerUtc ? status.CodeExpiresUtc.ToString("o") : null,
+                pending = status.Pending, verified = status.Verified, issue = status.Issue, limitReached = status.LimitReached };
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult BeginLogin(string token, string name, string email, string phone, string city, string ward, string address) {
@@ -113,31 +129,53 @@ namespace webstie_BanSach.Controllers
             var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success");
             if (!f.UserId.HasValue && !string.IsNullOrWhiteSpace(f.Email) &&
                 string.Equals(f.Verification.VerifiedEmail, f.Email, StringComparison.OrdinalIgnoreCase))
-                ViewBag.CheckoutLoginRequired = RegisteredCustomer(f.Email);
+                ViewBag.CheckoutLoginRequired = RegisteredAccount(f.Email);
             return View(f);
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> CheckEmail(string token, string email, long version = 0) {
+            var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
+            var normalized = NormalizeEmail(email); if (normalized == null) return Error("Email không hợp lệ.");
+            if (!AccountLookupAllowed(normalized)) {
+                Response.StatusCode = 429; Response.TrySkipIisCustomErrors = true;
+                return Json(new { message = "Bạn đã vượt giới hạn kiểm tra email. Vui lòng thử lại sau." });
+            }
+            if (version < f.EmailRevision || (version == f.EmailRevision && f.SelectedEmail != null && f.SelectedEmail != normalized))
+                return Error("Phiên email đã thay đổi. Vui lòng tải lại trang để tiếp tục.");
+            f.EmailRevision = version; f.SelectedEmail = normalized; f.Email = normalized;
+            await f.Verification.SelectEmailAsync(normalized);
+            var registered = RegisteredAccount(normalized);
+            return Json(OtpResponse(await f.Verification.StatusAsync(normalized), registered));
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> SendCode(string token, string email, string name) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
-            var err = await f.Verification.SendAsync(email, name, Request.UserHostAddress);
-            if (err == null) f.Email = (email ?? "").Trim().ToLowerInvariant();
-            return err == null ? Json(new { success = true, message = "Mã xác thực đã được gửi." }) : Error(err);
-        }
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<ActionResult> VerifyCode(string token, string email, string code) {
-            var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
-            var err = await f.Verification.VerifyAsync(email, code, Request.UserHostAddress);
+            var normalized = NormalizeEmail(email); if (normalized == null) return Error("Email không hợp lệ.");
+            if (f.SelectedEmail != normalized) return Error("Vui lòng kiểm tra lại email trước khi gửi mã.");
+            if (!AccountLookupAllowed(normalized)) return Error("Bạn đã vượt giới hạn kiểm tra email. Vui lòng thử lại sau.");
+            if (RegisteredAccount(normalized)) return Error("Email này đã được đăng ký, vui lòng đăng nhập.");
+            var err = await f.Verification.SendAsync(normalized, name, Request.UserHostAddress);
             if (err != null) return Error(err);
-            var normalized = (email ?? "").Trim().ToLowerInvariant();
             f.Email = normalized;
-            return RegisteredCustomer(normalized)
-                ? Json(new { success = true, loginRequired = true, message = "Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác." })
-                : Json(new { success = true, loginRequired = false, message = "Đã xác thực email." });
+            return Json(OtpResponse(await f.Verification.StatusAsync(normalized), false, "Mã xác thực đã được gửi."));
         }
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<ActionResult> InvalidateEmail(string token) {
+        public async Task<ActionResult> VerifyCode(string token, string email, string code, string issue) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
-            await f.Verification.InvalidateAsync();
+            var normalized = NormalizeEmail(email); if (normalized == null) return Error("Email không hợp lệ.");
+            if (f.SelectedEmail != normalized) return Error("Vui lòng kiểm tra lại email trước khi xác thực.");
+            if (!AccountLookupAllowed(normalized)) return Error("Bạn đã vượt giới hạn kiểm tra email. Vui lòng thử lại sau.");
+            if (RegisteredAccount(normalized)) { var state = await f.Verification.StatusAsync(normalized); await f.Verification.InvalidateAsync(normalized, state.Issue); return Error("Email này đã được đăng ký, vui lòng đăng nhập."); }
+            var err = await f.Verification.VerifyAsync(normalized, code, issue, Request.UserHostAddress);
+            if (err != null) return Error(err);
+            f.Email = normalized;
+            if (RegisteredAccount(normalized)) { var state = await f.Verification.StatusAsync(normalized); await f.Verification.InvalidateAsync(normalized, state.Issue); return Error("Email này đã được đăng ký, vui lòng đăng nhập."); }
+            return Json(OtpResponse(await f.Verification.StatusAsync(normalized), false, "Email đã xác thực thành công."));
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> InvalidateEmail(string token, string email, string issue) {
+            var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
+            await f.Verification.InvalidateAsync(email, issue);
             return Json(new { success = true });
         }
         [HttpPost, ValidateAntiForgeryToken]
@@ -155,10 +193,12 @@ namespace webstie_BanSach.Controllers
                 !System.Text.RegularExpressions.Regex.IsMatch(phone, @"^(0[0-9]{9}|\+84[0-9]{9})$") ||
                 city.Length == 0 || ward.Length == 0 || address.Length == 0 || joined.Length > 512 ||
                 (name + city + ward + address).Any(char.IsControl)) ModelState.AddModelError("", "Vui lòng kiểm tra họ tên, email, số điện thoại Việt Nam và địa chỉ giao hàng.");
-            if (!f.UserId.HasValue && !string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal))
+            if (!f.UserId.HasValue && (!string.Equals(f.SelectedEmail, email, StringComparison.Ordinal) || !string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal)))
                 ModelState.AddModelError("", "Vui lòng xác thực email người nhận trước khi đặt hàng.");
-            if (!f.UserId.HasValue && string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal) && RegisteredCustomer(email))
-                ModelState.AddModelError("", "Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác.");
+            if (!f.UserId.HasValue && validEmail) {
+                if (!AccountLookupAllowed(email)) ModelState.AddModelError("", "Bạn đã vượt giới hạn kiểm tra email. Vui lòng thử lại sau.");
+                else if (RegisteredAccount(email)) ModelState.AddModelError("", "Email này đã được đăng ký, vui lòng đăng nhập.");
+            }
             if (f.UserId.HasValue) using (var db = new DatabaseDataContext()) {
                 var accountEmail = db.Users.Where(x => x.UserId == f.UserId.Value && x.IsActive).Select(x => x.Email).SingleOrDefault();
                 if (accountEmail == null || !string.Equals(accountEmail.Trim(), email, StringComparison.OrdinalIgnoreCase))

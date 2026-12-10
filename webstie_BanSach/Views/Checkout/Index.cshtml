@@ -1,6 +1,6 @@
 @model webstie_BanSach.Controllers.CheckoutFlow
 @{ ViewBag.Title = "Thanh toán"; }
-@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")" /> }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-otp-20261210" /> }
 <div class="checkout-page">
     <nav><a href="@Url.Action("Index", "Home")">Trang chủ</a> / <span>Thanh toán</span></nav>
     <h1>Thanh toán</h1>
@@ -29,10 +29,17 @@
                 </div>
                 <label>Email <span aria-hidden="true">*</span><input id="checkout-email" name="email" type="email" value="@Model.Email" required maxlength="255" autocomplete="email" placeholder="Nhập email nhận xác nhận" @(Model.UserId.HasValue ? "readonly" : "") /></label>
                 if (!Model.UserId.HasValue) {
-                    <div id="checkout-otp" data-send="@Url.Action("SendCode", "Checkout")" data-verify="@Url.Action("VerifyCode", "Checkout")" data-invalidate="@Url.Action("InvalidateEmail", "Checkout")" data-verified="@((!String.IsNullOrEmpty(Model.Email) && String.Equals(Model.Verification.VerifiedEmail, Model.Email, StringComparison.OrdinalIgnoreCase)).ToString().ToLowerInvariant())">
-                        <button type="button" id="checkout-send-code" class="btn btn-primary">Gửi mã xác thực email</button>
-                        <div id="checkout-code-fields" @(Model.Verification.HasPendingCode ? "" : "hidden")><label>Mã xác thực <span aria-hidden="true">*</span><input id="checkout-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Nhập mã gồm 6 chữ số" /></label>
+                    <div id="checkout-otp" data-check="@Url.Action("CheckEmail", "Checkout")" data-send="@Url.Action("SendCode", "Checkout")" data-verify="@Url.Action("VerifyCode", "Checkout")" data-invalidate="@Url.Action("InvalidateEmail", "Checkout")" data-initial-issue="@Model.Verification.IssueFor(Model.Email)" data-revision="@Model.EmailRevision">
+                        <p id="checkout-email-status" role="status" aria-live="polite"></p>
+                        <button type="button" id="checkout-send-code" class="btn btn-primary" disabled>Gửi mã xác thực email</button>
+                        <p id="checkout-resend-time" aria-live="polite"></p>
+                        <div id="checkout-code-fields" hidden><label id="checkout-otp-label">Mã xác thực <span aria-hidden="true">*</span></label>
+                        <div class="checkout-otp-digits" role="group" aria-labelledby="checkout-otp-label">
+                            @for (var i = 0; i < 6; i++) { <input class="checkout-otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chữ số @(i + 1)" autocomplete="@(i == 0 ? "one-time-code" : "off")" /> }
+                        </div>
+                        <p id="checkout-expiry-time"></p>
                         <button type="button" id="checkout-verify-code" class="btn btn-primary">Xác thực mã</button></div>
+                        <div id="checkout-verified" class="checkout-verified" hidden>✓ Email đã xác thực thành công. <button type="button" id="checkout-change-email" class="checkout-text-link">Thay đổi email</button></div>
                         <p id="checkout-otp-status" role="status" aria-live="polite"></p>
                     </div>
                 }
@@ -59,4 +66,4 @@
         </aside>
     </div>
 </div>
-@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-otp-20261210"></script> }

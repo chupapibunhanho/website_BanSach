@@ -29,8 +29,8 @@ namespace webstie_BanSach.Services
                     if (!string.Equals((accountEmail ?? "").Trim(), (email ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("Vui lòng sử dụng email của tài khoản đang đăng nhập.");
                 }
-                else if (db.ExecuteQuery<long>("SELECT TOP (1) u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON r.RoleId=u.RoleId WHERE u.Email={0} AND r.RoleName='CUSTOMER'", email).Any())
-                    throw new InvalidOperationException("Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác.");
+                else if (db.ExecuteQuery<long>("SELECT TOP (1) u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) WHERE u.Email={0}", email).Any())
+                    throw new InvalidOperationException("Email này đã được đăng ký, vui lòng đăng nhập.");
                 var bookIds = quote.Lines.Select(x => x.BookId).Distinct().OrderBy(x => x).ToArray();
                 var books = db.Books.Where(b => bookIds.Contains(b.BookId)).ToList();
                 if (books.Count != bookIds.Length) throw new InvalidOperationException("Một số sách không còn tồn tại.");
