@@ -21,15 +21,9 @@ namespace webstie_BanSach.Controllers
         public long? OrderId;
         public long EmailRevision;
         public string SelectedEmail;
-        public System.Collections.Generic.IList<CheckoutAddressOption> Addresses;
-    }
-    public sealed class CheckoutAddressOption
-    {
-        public long Id { get; set; }
-        public string Name { get; set; }
-        public string Phone { get; set; }
-        public string Address { get; set; }
-        public string City { get; set; }
+        public System.Collections.Generic.IList<webstie_BanSach.ViewModels.AddressItem> Addresses;
+        public long? SelectedAddressId;
+        public string SelectedAddressVersion;
     }
     public sealed class CheckoutController : Controller
     {
@@ -74,12 +68,12 @@ namespace webstie_BanSach.Controllers
                 var u = db.Users.Where(x => x.UserId == f.UserId.Value && x.IsActive).Select(x => new { x.FullName, x.Email }).SingleOrDefault();
                 if (u == null) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
                 f.Name = u.FullName; f.Email = u.Email;
-                f.Addresses = db.Addresses.Where(x => x.UserId == f.UserId.Value && !x.IsDeleted).OrderByDescending(x => x.IsDefault)
-                    .Select(x => new CheckoutAddressOption { Id = x.AddressId, Name = x.RecipientName, Phone = x.PhoneNumber, Address = x.AddressLine1, City = x.City }).ToList();
-                var a = f.Addresses.FirstOrDefault();
-                if (a != null) { f.Name = a.Name; f.Phone = a.Phone; f.Address = a.Address; f.City = a.City; }
             }
+            f.Addresses = new AddressService().List(f.UserId.Value);
+            var a = f.Addresses.FirstOrDefault(x => x.IsDefault && AddressService.Usable(x));
+            if (a != null) SelectAddress(f,a);
         }
+        private static void SelectAddress(CheckoutFlow f, webstie_BanSach.ViewModels.AddressItem a) { f.SelectedAddressId=a.Id; f.SelectedAddressVersion=a.Version; f.Name=a.Name; f.Phone=a.Phone; f.Address=a.Line; f.City=a.City; f.Ward=""; }
         private static bool RegisteredAccount(string email) {
             using (var db = new DatabaseDataContext())
                 return db.Users.Any(u => u.Email == email);
@@ -127,6 +121,10 @@ namespace webstie_BanSach.Controllers
         }
         [HttpGet] public ActionResult Index() {
             var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success");
+            if(f.UserId.HasValue) {
+                f.Addresses=new AddressService().List(f.UserId.Value);
+                if(TempData["CheckoutSelectAddress"] is long) { var added=(long)TempData["CheckoutSelectAddress"]; var item=f.Addresses.SingleOrDefault(x=>x.Id==added && AddressService.Usable(x)); if(item!=null) SelectAddress(f,item); }
+            }
             if (!f.UserId.HasValue && !string.IsNullOrWhiteSpace(f.Email) &&
                 string.Equals(f.Verification.VerifiedEmail, f.Email, StringComparison.OrdinalIgnoreCase))
                 ViewBag.CheckoutLoginRequired = RegisteredAccount(f.Email);
@@ -179,19 +177,22 @@ namespace webstie_BanSach.Controllers
             return Json(new { success = true });
         }
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<ActionResult> Place(string token, string name, string email, string phone, string city, string ward, string address) {
+        public async Task<ActionResult> Place(string token, string name, string email, string phone, string city, string ward, string address, long? selectedAddressId, string selectedAddressVersion, bool addressConfirmed = false) {
             var f = Flow; if (f == null) return View("Expired");
             if (!AuthSessions.FixedTimeEquals(f.Token, token)) return View("Expired");
             if (f.OrderId.HasValue) return RedirectToAction("Success");
             name = (name ?? "").Trim(); email = (email ?? "").Trim().ToLowerInvariant(); phone = (phone ?? "").Trim();
             city = (city ?? "").Trim(); ward = (ward ?? "").Trim(); address = (address ?? "").Trim();
             f.Name = name; f.Email = email; f.Phone = phone; f.City = city; f.Ward = ward; f.Address = address;
-            var joined = address + ", " + ward + ", " + city;
+            if(!f.UserId.HasValue && selectedAddressId.HasValue) return new HttpStatusCodeResult(400);
+            if(selectedAddressId.HasValue && !addressConfirmed) ModelState.AddModelError("", "Vui lòng xác nhận địa chỉ đã gồm phường hoặc xã trước khi đặt hàng.");
+            f.SelectedAddressId=selectedAddressId; f.SelectedAddressVersion=selectedAddressVersion;
+            var joined = address + (selectedAddressId.HasValue ? "" : ", " + ward) + ", " + city;
             bool validEmail;
             try { validEmail = new MailAddress(email).Address == email && email.Length <= 255; } catch (Exception e) when (e is FormatException || e is ArgumentException) { validEmail = false; }
             if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || !validEmail ||
                 !System.Text.RegularExpressions.Regex.IsMatch(phone, @"^(0[0-9]{9}|\+84[0-9]{9})$") ||
-                city.Length == 0 || ward.Length == 0 || address.Length == 0 || joined.Length > 512 ||
+                city.Length == 0 || (!selectedAddressId.HasValue && ward.Length == 0) || address.Length == 0 || joined.Length > 512 ||
                 (name + city + ward + address).Any(char.IsControl)) ModelState.AddModelError("", "Vui lòng kiểm tra họ tên, email, số điện thoại Việt Nam và địa chỉ giao hàng.");
             if (!f.UserId.HasValue && (!string.Equals(f.SelectedEmail, email, StringComparison.Ordinal) || !string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal)))
                 ModelState.AddModelError("", "Vui lòng xác thực email người nhận trước khi đặt hàng.");
@@ -206,7 +207,7 @@ namespace webstie_BanSach.Controllers
             }
             if (!ModelState.IsValid) return View("Index", f);
             try {
-                f.OrderId = new CheckoutOrderService().Place(f.OrderCode, f.UserId, f.Quote, name, email, phone, joined);
+                f.OrderId = new CheckoutOrderService().Place(f.OrderCode, f.UserId, f.Quote, name, email, phone, joined, selectedAddressId, selectedAddressVersion, address, city);
                 try { using (var db = new DatabaseDataContext()) f.OrderCreatedAtUtc = db.Orders.Where(x => x.OrderId == f.OrderId.Value).Select(x => x.CreatedAtUtc).Single(); }
                 catch (Exception) { TempData["EmailStatus"] = "Đơn hàng đã được tạo; chưa thể lấy thông tin để gửi email xác nhận."; return RedirectToAction("Success"); }
                 try {
@@ -221,6 +222,7 @@ namespace webstie_BanSach.Controllers
                 }
                 return RedirectToAction("Success");
             } catch (InvalidOperationException e) {
+                if (f.UserId.HasValue && selectedAddressId.HasValue && e.Message.StartsWith("Địa chỉ đã thay đổi",StringComparison.Ordinal)) { f.SelectedAddressId=null; f.SelectedAddressVersion=null; f.Addresses=new AddressService().List(f.UserId.Value); }
                 if (e.Message.StartsWith("Giá sách đã thay đổi", StringComparison.Ordinal)) {
                     try {
                         f.Quote = f.UserId.HasValue && f.Quote.Lines.Any(x => x.CartItemId.HasValue)
@@ -232,6 +234,12 @@ namespace webstie_BanSach.Controllers
                 return View("Index", f);
             }
             catch (System.Data.SqlClient.SqlException) { ModelState.AddModelError("", "Không thể hoàn tất đơn hàng. Vui lòng kiểm tra lại và thử lại."); return View("Index", f); }
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult AddAddressFromCheckout(string token, string name, string phone, string city, string ward, string address) {
+            var f=Flow; if(f==null || !f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token,token)) return View("Expired");
+            f.Name=name; f.Phone=phone; f.City=city; f.Ward=ward; f.Address=address; f.SelectedAddressId=null; f.SelectedAddressVersion=null;
+            return RedirectToAction("CreateAddress","Account",new { fromCheckout=true });
         }
         [HttpGet] public ActionResult Success() { var f = Flow; if (f == null || !f.OrderId.HasValue) return View("Expired"); return View(f); }
         private ActionResult Error(string message) { Response.StatusCode = 400; Response.TrySkipIisCustomErrors = true; return Json(new { message }); }

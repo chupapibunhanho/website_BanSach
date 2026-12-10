@@ -388,6 +388,62 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [HttpGet]
+        public ActionResult AddressList() {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            try { return View(new AddressListViewModel { Items=new AddressService().List(long.Parse(User.Identity.Name)) }); }
+            catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
+        }
+        [HttpGet]
+        public ActionResult CreateAddress(bool fromCheckout=false) {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            return View("AddressForm", new AddressRequest { RecipientName=((CustomerPrincipal)User).DisplayName, FromCheckout=fromCheckout });
+        }
+        [HttpGet]
+        public ActionResult EditAddress(long id) {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            try {
+                var a=new AddressService().Get(long.Parse(User.Identity.Name),id); if(a==null) return HttpNotFound();
+                return View("AddressForm",new AddressRequest { AddressId=a.Id, Version=a.Version, RecipientName=a.Name, PhoneNumber=a.Phone, City=a.City, AddressLine1=a.Line, PostalCode=a.PostalCode, IsDefault=a.IsDefault });
+            } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult SaveAddress(AddressRequest request) {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            request=request ?? new AddressRequest();
+            request.RecipientName=(request.RecipientName ?? "").Trim(); request.PhoneNumber=(request.PhoneNumber ?? "").Trim();
+            request.City=(request.City ?? "").Trim(); request.Ward=(request.Ward ?? "").Trim(); request.AddressLine1=(request.AddressLine1 ?? "").Trim(); request.PostalCode=(request.PostalCode ?? "").Trim();
+            var line=request.AddressLine1 + (request.Ward.Length>0 ? ", " + request.Ward : "");
+            if(!AddressService.ValidText(request.RecipientName,128)) ModelState.AddModelError("RecipientName","Vui lòng nhập họ tên hợp lệ, tối đa 128 ký tự.");
+            if(!AddressService.ValidPhone(request.PhoneNumber)) ModelState.AddModelError("PhoneNumber","Vui lòng nhập số điện thoại Việt Nam hợp lệ.");
+            if(!AddressService.ValidText(request.City,100)) ModelState.AddModelError("City","Vui lòng nhập tỉnh hoặc thành phố hợp lệ.");
+            if(!request.AddressId.HasValue && !AddressService.ValidText(request.Ward,100)) ModelState.AddModelError("Ward","Vui lòng nhập phường hoặc xã.");
+            if(request.Ward.Length>0 && !AddressService.ValidText(request.Ward,100)) ModelState.AddModelError("Ward","Phường hoặc xã không hợp lệ.");
+            if(!AddressService.ValidText(request.AddressLine1,255) || line.Length>255) ModelState.AddModelError("AddressLine1","Địa chỉ cùng phường/xã không được vượt quá 255 ký tự.");
+            if(!AddressService.ValidPostal(request.PostalCode)) ModelState.AddModelError("PostalCode","Mã bưu chính phải gồm 5 hoặc 6 chữ số.");
+            if(!ModelState.IsValid) return View("AddressForm",request);
+            try {
+                var id=new AddressService().Save(long.Parse(User.Identity.Name),request,line);
+                if(request.FromCheckout && !request.AddressId.HasValue) { TempData["CheckoutSelectAddress"]=id; TempData["CheckoutNotice"]="Đã thêm địa chỉ. Vui lòng kiểm tra thông tin giao hàng."; return RedirectToAction("Index","Checkout"); }
+                TempData["AddressNotice"]=request.AddressId.HasValue ? "Cập nhật địa chỉ thành công." : "Thêm địa chỉ thành công."; return RedirectToAction("AddressList");
+            } catch(AddressException ex) { ModelState.AddModelError("",ex.Message); return View("AddressForm",request); }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { ModelState.AddModelError("","Không thể lưu địa chỉ lúc này. Vui lòng thử lại."); return View("AddressForm",request); }
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult SetDefaultAddress(long id) {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            try { new AddressService().SetDefault(long.Parse(User.Identity.Name),id); TempData["AddressNotice"]="Đã đặt địa chỉ mặc định."; }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TempData["AddressError"]="Không thể đặt địa chỉ mặc định hoặc địa chỉ không còn tồn tại."; }
+            return RedirectToAction("AddressList");
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult DeleteAddress(long id) {
+            var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
+            try { new AddressService().Delete(long.Parse(User.Identity.Name),id); TempData["AddressNotice"]="Xóa địa chỉ thành công."; }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TempData["AddressError"]="Không thể xóa địa chỉ hoặc địa chỉ không còn tồn tại."; }
+            return RedirectToAction("AddressList");
+        }
+
         private void ChangePasswordClock(ChangePasswordService service, long id) {
             var until = service.LockedUntil(id, Request.UserHostAddress ?? "");
             ViewBag.ChangePasswordUntil = until > DateTime.UtcNow ? until.ToString("o") : "";
@@ -461,6 +517,7 @@ namespace webstie_BanSach.Controllers
                 || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/Profile", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/Account/AddressList", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/ChangePassword", StringComparison.OrdinalIgnoreCase);
         }
 

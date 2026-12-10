@@ -3,15 +3,21 @@
     var form = document.getElementById('checkout-form'), otp = document.getElementById('checkout-otp');
     if (!form) return;
     var busy = false;
-    var addresses = document.getElementById('checkout-saved-address');
-    if (addresses) addresses.addEventListener('change', function () {
-        var selected = addresses.options[addresses.selectedIndex];
-        if (!selected.value) return;
-        form.elements.name.value = selected.dataset.name || '';
-        form.elements.phone.value = selected.dataset.phone || '';
-        form.elements.city.value = selected.dataset.city || '';
-        form.elements.address.value = selected.dataset.address || '';
-    });
+    var selectedId=document.getElementById('checkout-selected-id'), selectedVersion=document.getElementById('checkout-selected-version');
+    var wardWrap=document.getElementById('checkout-ward-wrap'), confirmAddress=document.getElementById('checkout-confirm-address');
+    var confirmWrap=document.getElementById('checkout-address-confirm-wrap'), confirmed=document.getElementById('checkout-address-confirmed');
+    function manualAddress() { if(!selectedId) return; selectedId.value=''; selectedVersion.value=''; wardWrap.hidden=false; form.elements.ward.required=true; confirmWrap.hidden=true; confirmed.required=false; confirmed.checked=false; ['name','phone','city','address'].forEach(function(key){form.elements[key].readOnly=false;}); }
+    if(selectedId) {
+        ['name','phone','city','address'].forEach(function(key){form.elements[key].addEventListener('input',function(){if(selectedId.value)manualAddress();});});
+        document.getElementById('checkout-address-modal').addEventListener('show.bs.modal',function(){document.querySelectorAll('input[name="checkout-address-choice"]').forEach(function(choice){choice.checked=choice.value===selectedId.value;});});
+        confirmAddress.addEventListener('click',function(){
+            var choice=document.querySelector('input[name="checkout-address-choice"]:checked'); if(!choice || !choice.value){var wasSaved=!!selectedId.value;manualAddress();if(wasSaved){form.elements.address.value='';form.elements.ward.value='';}return;}
+            selectedId.value=choice.value; selectedVersion.value=choice.dataset.version; form.elements.name.value=choice.dataset.name; form.elements.phone.value=choice.dataset.phone;
+            form.elements.city.value=choice.dataset.city; form.elements.address.value=choice.dataset.address; form.elements.ward.value=''; form.elements.ward.required=false; wardWrap.hidden=true;
+            confirmWrap.hidden=false; confirmed.required=true; confirmed.checked=false;
+            ['name','phone','city','address'].forEach(function(key){form.elements[key].readOnly=true;});
+        });
+    }
     if (!otp || !window.jQuery) {
         form.addEventListener('submit', function (e) { if (busy) e.preventDefault(); else { busy = true; form.querySelector('.checkout-submit').disabled = true; } });
         return;

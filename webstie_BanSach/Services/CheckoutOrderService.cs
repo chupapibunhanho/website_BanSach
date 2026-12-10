@@ -10,7 +10,7 @@ namespace webstie_BanSach.Services
         public const decimal ShippingFee = 25000m;
 
         // The random code is fixed when the checkout starts and has a unique constraint in SQL Server.
-        public long Place(string orderCode, long? userId, CheckoutQuote quote, string name, string email, string phone, string address)
+        public long Place(string orderCode, long? userId, CheckoutQuote quote, string name, string email, string phone, string address, long? selectedAddressId = null, string selectedAddressVersion = null, string selectedLine = null, string selectedCity = null)
         {
             using (var tx = new TransactionScope(TransactionScopeOption.Required,
                 new TransactionOptions { IsolationLevel = IsolationLevel.Serializable, Timeout = TimeSpan.FromSeconds(30) }))
@@ -28,6 +28,7 @@ namespace webstie_BanSach.Services
                     var accountEmail = db.Users.Where(x => x.UserId == userId.Value).Select(x => x.Email).Single();
                     if (!string.Equals((accountEmail ?? "").Trim(), (email ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("Vui lòng sử dụng email của tài khoản đang đăng nhập.");
+                    if (selectedAddressId.HasValue) AddressService.VerifyCheckout(db,userId.Value,selectedAddressId.Value,selectedAddressVersion,name,phone,selectedLine,selectedCity);
                 }
                 else if (db.ExecuteQuery<long>("SELECT TOP (1) u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) WHERE u.Email={0}", email).Any())
                     throw new InvalidOperationException("Email này đã được đăng ký, vui lòng đăng nhập.");

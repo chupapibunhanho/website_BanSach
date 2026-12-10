@@ -1,6 +1,6 @@
 @model webstie_BanSach.Controllers.CheckoutFlow
 @{ ViewBag.Title = "Thanh toán"; }
-@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-otp-20261210" /> }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-address-20261211" /> }
 <div class="checkout-page">
     <nav><a href="@Url.Action("Index", "Home")">Trang chủ</a> / <span>Thanh toán</span></nav>
     <h1>Thanh toán</h1>
@@ -18,14 +18,16 @@
                         <p>Đăng nhập để sử dụng thông tin tài khoản và địa chỉ đã lưu.</p></div>
                     if (ViewBag.CheckoutLoginRequired == true) { <p class="checkout-errors" role="status">Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác.</p> }
                 }
-                if (Model.Addresses != null && Model.Addresses.Count > 0) {
-                    <label>Địa chỉ đã lưu<select id="checkout-saved-address"><option value="">Nhập địa chỉ khác</option>
-                        @foreach (var saved in Model.Addresses) { <option value="@saved.Id" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Address" data-city="@saved.City">@saved.Name — @saved.Address, @saved.City</option> }
-                    </select></label>
+                if (Model.UserId.HasValue) {
+                    <input type="hidden" name="selectedAddressId" id="checkout-selected-id" value="@Model.SelectedAddressId" />
+                    <input type="hidden" name="selectedAddressVersion" id="checkout-selected-version" value="@Model.SelectedAddressVersion" />
+                    <div class="checkout-address-actions"><button type="button" class="checkout-text-link" data-bs-toggle="modal" data-bs-target="#checkout-address-modal">Chọn địa chỉ đã lưu</button>
+                    <button type="submit" class="checkout-text-link" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">+ Thêm địa chỉ vào sổ</button></div>
+                    <p class="checkout-address-hint">Bạn có thể chọn địa chỉ đã lưu hoặc nhập địa chỉ chỉ dùng cho đơn này.</p>
                 }
                 <div class="checkout-contact">
-                    <label>Họ và tên <span aria-hidden="true">*</span><input name="name" value="@Model.Name" required maxlength="128" autocomplete="name" placeholder="Nhập họ và tên người nhận" /></label>
-                    <label>Số điện thoại <span aria-hidden="true">*</span><input name="phone" value="@Model.Phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="Nhập số điện thoại" /></label>
+                    <label>Họ và tên <span aria-hidden="true">*</span><input name="name" value="@Model.Name" required maxlength="128" autocomplete="name" placeholder="Nhập họ và tên người nhận" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
+                    <label>Số điện thoại <span aria-hidden="true">*</span><input name="phone" value="@Model.Phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="Nhập số điện thoại" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
                 </div>
                 <label>Email <span aria-hidden="true">*</span><input id="checkout-email" name="email" type="email" value="@Model.Email" required maxlength="255" autocomplete="email" placeholder="Nhập email nhận xác nhận" @(Model.UserId.HasValue ? "readonly" : "") /></label>
                 if (!Model.UserId.HasValue) {
@@ -43,9 +45,10 @@
                         <p id="checkout-otp-status" role="status" aria-live="polite"></p>
                     </div>
                 }
-                <label>Tỉnh / Thành phố <span aria-hidden="true">*</span><input name="city" value="@Model.City" required maxlength="100" placeholder="Nhập tỉnh hoặc thành phố" /></label>
-                <label>Phường / Xã <span aria-hidden="true">*</span><input name="ward" value="@Model.Ward" required maxlength="100" placeholder="Nhập phường hoặc xã" /></label>
-                <label>Địa chỉ cụ thể <span aria-hidden="true">*</span><input name="address" value="@Model.Address" required maxlength="255" autocomplete="street-address" placeholder="Số nhà, tên đường" /></label>
+                <label>Tỉnh / Thành phố <span aria-hidden="true">*</span><input name="city" value="@Model.City" required maxlength="100" placeholder="Nhập tỉnh hoặc thành phố" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
+                <label id="checkout-ward-wrap" @(Model.SelectedAddressId.HasValue ? "hidden" : "")>Phường / Xã <span aria-hidden="true">*</span><input name="ward" value="@Model.Ward" @(Model.SelectedAddressId.HasValue ? "" : "required") maxlength="100" placeholder="Nhập phường hoặc xã" /></label>
+                <label>Địa chỉ cụ thể <span aria-hidden="true">*</span><input name="address" value="@Model.Address" required maxlength="255" autocomplete="street-address" placeholder="Số nhà, tên đường" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
+                if(Model.UserId.HasValue) { <label id="checkout-address-confirm-wrap" class="checkout-address-confirm" @(Model.SelectedAddressId.HasValue ? "" : "hidden")><input type="checkbox" id="checkout-address-confirmed" name="addressConfirmed" value="true" @(Model.SelectedAddressId.HasValue ? "required" : "") /> Tôi xác nhận địa chỉ đã gồm phường / xã.</label> }
                 <h2>Phương thức thanh toán</h2>
                 <p><strong>Thanh toán khi nhận hàng (COD)</strong><br />Đơn hàng chưa được thanh toán khi đặt thành công.</p>
                 <p>VNPay và MoMo chưa khả dụng.</p>
@@ -66,4 +69,11 @@
         </aside>
     </div>
 </div>
-@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-otp-20261210"></script> }
+@if(Model.UserId.HasValue) {
+<div class="modal fade" id="checkout-address-modal" tabindex="-1" aria-labelledby="checkout-address-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="checkout-address-title">Chọn địa chỉ giao hàng</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">
+    <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="" @(Model.SelectedAddressId.HasValue ? "" : "checked") /> Nhập địa chỉ dùng một lần</label>
+    @if(Model.Addresses!=null) { foreach(var saved in Model.Addresses) { var usable=webstie_BanSach.Services.AddressService.Usable(saved); <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="@saved.Id" data-version="@saved.Version" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Line" data-city="@saved.City" @(saved.Id==Model.SelectedAddressId ? "checked" : "") @(!usable ? "disabled" : "") /><span><strong>@saved.Name</strong> — @saved.Phone<br/>@saved.Line, @saved.City @if(saved.IsDefault){<span class="checkout-address-badge">Mặc định</span>} @if(!usable){<span>(Cần chỉnh sửa trước khi sử dụng)</span>}</span></label> } }
+    @if(Model.Addresses==null || Model.Addresses.Count==0){<p>Bạn chưa có địa chỉ được lưu.</p>}
+    </div><div class="modal-footer"><button type="submit" form="checkout-form" class="btn btn-light" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">Thêm địa chỉ mới</button><button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button><button type="button" id="checkout-confirm-address" class="btn btn-primary" data-bs-dismiss="modal">Xác nhận địa chỉ</button></div></div></div></div>
+}
+@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-address-20261211"></script> }
