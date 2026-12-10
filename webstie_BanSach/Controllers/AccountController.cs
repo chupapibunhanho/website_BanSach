@@ -17,12 +17,25 @@ namespace webstie_BanSach.Controllers
 {
     public class AccountController : Controller
     {
+        protected override void OnActionExecuting(ActionExecutingContext context)
+        {
+            base.OnActionExecuting(context);
+            var flow = Session == null ? null : Session["checkout-flow"] as CheckoutFlow;
+            if (flow != null && !flow.UserId.HasValue && flow.ExpiresUtc > DateTime.UtcNow &&
+                Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"])
+                ViewBag.CheckoutReturnUrl = Url.Action("Index", "Checkout");
+        }
         [HttpGet]
         public ActionResult Login(string returnUrl)
         {
             NoCache();
             if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), returnUrl);
             var saved = Request.Cookies["bookstore_remember_email"]; var savedEmail = saved == null ? "" : HttpUtility.UrlDecode(saved.Value ?? "");
+            var checkoutFlow = Session["checkout-flow"] as CheckoutFlow;
+            if (Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"] &&
+                checkoutFlow != null && !checkoutFlow.UserId.HasValue && checkoutFlow.ExpiresUtc > DateTime.UtcNow &&
+                string.Equals(returnUrl, Url.Action("Index", "Checkout"), StringComparison.OrdinalIgnoreCase))
+                return View(new LoginViewModel { ReturnUrl = returnUrl, Email = checkoutFlow.Email ?? "" });
             return View(new LoginViewModel { ReturnUrl = returnUrl, Email = !string.IsNullOrEmpty(savedEmail) && savedEmail.Length <= 255 && ValidEmail(savedEmail) ? savedEmail : "" });
         }
 
@@ -60,9 +73,14 @@ namespace webstie_BanSach.Controllers
                         return View(model);
                     }
                     AuthSessions.Succeeded(model.Email, ip);
+                    var checkoutFlow = Session["checkout-flow"] as CheckoutFlow;
+                    var transferCheckout = string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase) &&
+                        Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"] &&
+                        string.Equals(model.ReturnUrl, Url.Action("Index", "Checkout"), StringComparison.OrdinalIgnoreCase);
                     if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
                     SetRememberedEmail(model.Email, model.RememberMe);
                     AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe, user.Password, roleName);
+                    if (transferCheckout) CheckoutHandoff.Issue(HttpContext, checkoutFlow, user.UserId);
                     return RedirectAfterLogin(string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase), model.ReturnUrl);
                 }
             }
@@ -340,7 +358,8 @@ namespace webstie_BanSach.Controllers
             var relative = path.Substring(app.Length);
             if (relative.IndexOf("..", StringComparison.Ordinal) >= 0) return false;
             return relative == "/" || relative.Equals("/Home", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Home/", StringComparison.OrdinalIgnoreCase)
-                || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase);
+                || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase);
         }
 
         private void SetRememberedEmail(string email, bool remember)

@@ -1,2 +1,2 @@
 @{ ViewBag.Title = "Phiên thanh toán đã hết hạn"; }
-<div class="container py-5"><h1>Phiên thanh toán không khả dụng</h1><p>Phiên đã hết hạn hoặc không còn thuộc tài khoản hiện tại. Vui lòng chọn lại sản phẩm.</p><a class="btn btn-primary" href="@Url.Action("Index", "Book")">Xem sách</a></div>
+<div class="container py-5"><h1>Phiên thanh toán không khả dụng</h1><p>@(TempData["CheckoutError"] ?? "Phiên đã hết hạn hoặc không còn thuộc tài khoản hiện tại. Vui lòng chọn lại sản phẩm.")</p><a class="btn btn-primary" href="@Url.Action("Index", "Book")">Xem sách</a></div>

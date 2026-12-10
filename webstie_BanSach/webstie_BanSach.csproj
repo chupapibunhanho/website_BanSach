@@ -144,6 +144,7 @@
     <Compile Include="Services\CheckoutQuoteService.cs" />
     <Compile Include="Services\CheckoutOrderService.cs" />
     <Compile Include="Services\CheckoutEmailVerification.cs" />
+    <Compile Include="Services\CheckoutHandoff.cs" />
     <Compile Include="Services\RegistrationOtp.cs" />
     <Compile Include="Services\PasswordResetOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />

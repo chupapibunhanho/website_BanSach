@@ -17,6 +17,7 @@ namespace webstie_BanSach.Services
         private int failures;
         private int checks;
         public string VerifiedEmail { get; private set; }
+        public bool HasPendingCode { get { return mac != null && expiresUtc > DateTime.UtcNow; } }
 
         public CheckoutEmailVerification(string checkoutToken)
         {
@@ -76,6 +77,12 @@ namespace webstie_BanSach.Services
                 VerifiedEmail = email; mac = null;
                 return null;
             }
+            finally { gate.Release(); }
+        }
+        public async Task InvalidateAsync()
+        {
+            await gate.WaitAsync();
+            try { VerifiedEmail = null; mac = null; pendingEmail = null; failures = 0; }
             finally { gate.Release(); }
         }
     }

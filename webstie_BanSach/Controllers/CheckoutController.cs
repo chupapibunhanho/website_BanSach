@@ -39,6 +39,20 @@ namespace webstie_BanSach.Controllers
         private CheckoutFlow Flow {
             get {
                 var f = Session["checkout-flow"] as CheckoutFlow;
+                if (f == null && CustomerId.HasValue && !Forbidden) {
+                    f = CheckoutHandoff.Consume(HttpContext, CustomerId.Value);
+                    if (f != null && !f.UserId.HasValue && f.Quote != null && f.Quote.Lines.Count == 1 && !f.Quote.Lines[0].CartItemId.HasValue) {
+                        try {
+                            var original = f.Quote.Lines[0];
+                            var fresh = quotes.BuyNow(original.BookId, original.Quantity);
+                            if (fresh.Lines[0].UnitPrice != original.UnitPrice) TempData["CheckoutNotice"] = "Giá sách đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.";
+                            f.Quote = fresh; f.UserId = CustomerId; f.Token = RegistrationOtp.Token();
+                            f.Verification = new CheckoutEmailVerification(f.Token);
+                            PopulateCustomer(f);
+                            Session["checkout-flow"] = f;
+                        } catch (InvalidOperationException) { TempData["CheckoutError"] = "Sách không còn bán, không đủ tồn kho hoặc tài khoản không còn hợp lệ. Vui lòng chọn lại sản phẩm."; f = null; }
+                    } else f = null;
+                }
                 return f != null && f.ExpiresUtc > DateTime.UtcNow && f.UserId == CustomerId && !Forbidden ? f : null;
             }
         }
@@ -50,7 +64,11 @@ namespace webstie_BanSach.Controllers
             var token = RegistrationOtp.Token();
             var f = new CheckoutFlow { Token = token, OrderCode = Guid.NewGuid().ToString("N"), UserId = CustomerId,
                 ExpiresUtc = DateTime.UtcNow.AddMinutes(30), Quote = quote, Verification = new CheckoutEmailVerification(token) };
-            if (f.UserId.HasValue) using (var db = new DatabaseDataContext()) {
+            if (f.UserId.HasValue) PopulateCustomer(f);
+            Session["checkout-flow"] = f; return f;
+        }
+        private static void PopulateCustomer(CheckoutFlow f) {
+            using (var db = new DatabaseDataContext()) {
                 var u = db.Users.Where(x => x.UserId == f.UserId.Value && x.IsActive).Select(x => new { x.FullName, x.Email }).SingleOrDefault();
                 if (u == null) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
                 f.Name = u.FullName; f.Email = u.Email;
@@ -59,7 +77,24 @@ namespace webstie_BanSach.Controllers
                 var a = f.Addresses.FirstOrDefault();
                 if (a != null) { f.Name = a.Name; f.Phone = a.Phone; f.Address = a.Address; f.City = a.City; }
             }
-            Session["checkout-flow"] = f; return f;
+        }
+        private static bool RegisteredCustomer(string email) {
+            using (var db = new DatabaseDataContext())
+                return (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId
+                        where u.Email == email && r.RoleName == "CUSTOMER" select u.UserId).Any();
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult BeginLogin(string token, string name, string email, string phone, string city, string ward, string address) {
+            var f = Flow;
+            if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return View("Expired");
+            f.Name = (name ?? "").Trim().Substring(0, Math.Min(128, (name ?? "").Trim().Length));
+            f.Email = (email ?? "").Trim().Length <= 255 ? (email ?? "").Trim() : "";
+            f.Phone = (phone ?? "").Trim().Length <= 20 ? (phone ?? "").Trim() : "";
+            f.City = (city ?? "").Trim().Length <= 100 ? (city ?? "").Trim() : "";
+            f.Ward = (ward ?? "").Trim().Length <= 100 ? (ward ?? "").Trim() : "";
+            f.Address = (address ?? "").Trim().Length <= 255 ? (address ?? "").Trim() : "";
+            Session["checkout-login-intent"] = true;
+            return RedirectToAction("Login", "Account", new { returnUrl = Url.Action("Index", "Checkout") });
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult BuyNow(long bookId, int quantity) {
@@ -74,18 +109,36 @@ namespace webstie_BanSach.Controllers
             try { Create(quotes.Cart(CustomerId.Value, ids)); return Json(new { redirect = Url.Action("Index") }); }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
-        [HttpGet] public ActionResult Index() { var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success"); return View(f); }
+        [HttpGet] public ActionResult Index() {
+            var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success");
+            if (!f.UserId.HasValue && !string.IsNullOrWhiteSpace(f.Email) &&
+                string.Equals(f.Verification.VerifiedEmail, f.Email, StringComparison.OrdinalIgnoreCase))
+                ViewBag.CheckoutLoginRequired = RegisteredCustomer(f.Email);
+            return View(f);
+        }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> SendCode(string token, string email, string name) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
             var err = await f.Verification.SendAsync(email, name, Request.UserHostAddress);
+            if (err == null) f.Email = (email ?? "").Trim().ToLowerInvariant();
             return err == null ? Json(new { success = true, message = "Mã xác thực đã được gửi." }) : Error(err);
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> VerifyCode(string token, string email, string code) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
             var err = await f.Verification.VerifyAsync(email, code, Request.UserHostAddress);
-            return err == null ? Json(new { success = true, message = "Đã xác thực email." }) : Error(err);
+            if (err != null) return Error(err);
+            var normalized = (email ?? "").Trim().ToLowerInvariant();
+            f.Email = normalized;
+            return RegisteredCustomer(normalized)
+                ? Json(new { success = true, loginRequired = true, message = "Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác." })
+                : Json(new { success = true, loginRequired = false, message = "Đã xác thực email." });
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> InvalidateEmail(string token) {
+            var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
+            await f.Verification.InvalidateAsync();
+            return Json(new { success = true });
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> Place(string token, string name, string email, string phone, string city, string ward, string address) {
@@ -104,6 +157,13 @@ namespace webstie_BanSach.Controllers
                 (name + city + ward + address).Any(char.IsControl)) ModelState.AddModelError("", "Vui lòng kiểm tra họ tên, email, số điện thoại Việt Nam và địa chỉ giao hàng.");
             if (!f.UserId.HasValue && !string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal))
                 ModelState.AddModelError("", "Vui lòng xác thực email người nhận trước khi đặt hàng.");
+            if (!f.UserId.HasValue && string.Equals(f.Verification.VerifiedEmail, email, StringComparison.Ordinal) && RegisteredCustomer(email))
+                ModelState.AddModelError("", "Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác.");
+            if (f.UserId.HasValue) using (var db = new DatabaseDataContext()) {
+                var accountEmail = db.Users.Where(x => x.UserId == f.UserId.Value && x.IsActive).Select(x => x.Email).SingleOrDefault();
+                if (accountEmail == null || !string.Equals(accountEmail.Trim(), email, StringComparison.OrdinalIgnoreCase))
+                    ModelState.AddModelError("", "Vui lòng sử dụng email của tài khoản đang đăng nhập.");
+            }
             if (!ModelState.IsValid) return View("Index", f);
             try {
                 f.OrderId = new CheckoutOrderService().Place(f.OrderCode, f.UserId, f.Quote, name, email, phone, joined);
