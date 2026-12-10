@@ -80,6 +80,13 @@ namespace webstie_BanSach.Services
             var plain = "Mật khẩu tài khoản của bạn đã được thay đổi lúc " + time + ". Nếu bạn không thực hiện, hãy bảo vệ tài khoản và liên hệ bộ phận hỗ trợ của website.";
             return SendAsync(address, "Mật khẩu tài khoản của bạn đã được thay đổi", plain, Html("Mật khẩu tài khoản đã được thay đổi", name, "<p>Mật khẩu đã được cập nhật lúc " + HttpUtility.HtmlEncode(time) + ".</p><p>Nếu bạn không thực hiện, hãy bảo vệ tài khoản và liên hệ bộ phận hỗ trợ của website.</p>"));
         }
+        public static Task SendChangePasswordNoticeAsync(string address, string name, DateTime changedUtc)
+        {
+            var time = DateTime.SpecifyKind(changedUtc, DateTimeKind.Utc).AddHours(7).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.GetCultureInfo("vi-VN")) + " (giờ Việt Nam)";
+            var notice = "Mật khẩu tài khoản của bạn đã được thay đổi lúc " + time + ". Nếu bạn không thực hiện, hãy dùng chức năng Quên mật khẩu để bảo vệ và khôi phục tài khoản.";
+            return SendAsync(address, "Mật khẩu tài khoản Nhà Sách Online của bạn đã được thay đổi", "Xin chào " + name + ", " + notice,
+                Html("Mật khẩu tài khoản đã được thay đổi", name, "<p>" + HttpUtility.HtmlEncode(notice) + "</p>"));
+        }
         public static Task SendOrderConfirmationAsync(OrderEmailDetails order)
         {
             if (order == null || order.Lines == null || order.Lines.Count == 0)

@@ -1,12 +1,13 @@
 @{
     var customer = User as webstie_BanSach.Security.CustomerPrincipal;
     var name = customer == null ? "" : customer.DisplayName;
+    var isPassword = string.Equals((ViewContext.RouteData.Values["action"] ?? "").ToString(), "ChangePassword", StringComparison.OrdinalIgnoreCase);
 }
 <aside class="profile-sidebar" aria-label="Tài khoản khách hàng">
     <div class="profile-sidebar__identity"><span class="profile-avatar">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(name)</span><div><small>Tài khoản của</small><strong>@name</strong></div></div>
     <nav class="profile-nav" aria-label="Menu tài khoản">
-        <a class="profile-nav__active" aria-current="page" href="@Url.Action("Profile", "Account")"><i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân</a>
-        <span aria-disabled="true"><i class="bi bi-key" aria-hidden="true"></i> Đổi mật khẩu</span>
+        <a class="@(isPassword ? "" : "profile-nav__active")" aria-current="@(isPassword ? null : "page")" href="@Url.Action("Profile", "Account")"><i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân</a>
+        <a class="@(isPassword ? "profile-nav__active" : "")" aria-current="@(isPassword ? "page" : null)" href="@Url.Action("ChangePassword", "Account")"><i class="bi bi-key" aria-hidden="true"></i> Đổi mật khẩu</a>
         <span aria-disabled="true"><i class="bi bi-geo-alt" aria-hidden="true"></i> Địa chỉ giao hàng</span>
         <span aria-disabled="true"><i class="bi bi-bag" aria-hidden="true"></i> Đơn hàng của tôi</span>
         <span aria-disabled="true"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Voucher của tôi</span>

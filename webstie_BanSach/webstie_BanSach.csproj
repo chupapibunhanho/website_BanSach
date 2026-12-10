@@ -135,6 +135,8 @@
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="ViewModels\ProfileViewModel.cs" />
+    <Compile Include="ViewModels\ChangePasswordViewModel.cs" />
+    <Compile Include="Services\ChangePasswordService.cs" />
     <Compile Include="Services\ProfileService.cs" />
     <Compile Include="Controllers\CartController.cs" />
     <Compile Include="Controllers\CheckoutController.cs" />
@@ -418,6 +420,7 @@
     <Content Include="Content\Site.css" />
     <Content Include="Content\customer.css" />
     <Content Include="Content\account-profile.css" />
+    <Content Include="Content\account-password.css" />
     <Content Include="Content\login.css" />
     <Content Include="Content\register.css" />
     <Content Include="Scripts\register.js" />
@@ -442,8 +445,12 @@
     <Content Include="Content\checkout.css" />
     <Content Include="Scripts\checkout.js" />
     <Content Include="Scripts\account-profile.js" />
+    <Content Include="Scripts\change-password.js" />
+    <Content Include="Scripts\change-password-success.js" />
     <Content Include="Views\Checkout\Index.cshtml" />
     <Content Include="Views\Account\Profile.cshtml" />
+    <Content Include="Views\Account\ChangePassword.cshtml" />
+    <Content Include="Views\Account\ChangePasswordSuccess.cshtml" />
     <Content Include="Views\Shared\_AccountSidebar.cshtml" />
     <Content Include="Views\Checkout\Expired.cshtml" />
     <Content Include="Views\Checkout\Success.cshtml" />

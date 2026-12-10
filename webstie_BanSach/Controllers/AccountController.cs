@@ -340,10 +340,10 @@ namespace webstie_BanSach.Controllers
             return RedirectToAction("Index", "Home");
         }
 
-        private ActionResult ProfileAccess() {
+        private ActionResult ProfileAccess(string returnAction = "Profile") {
             NoCache();
             if (User == null || !User.Identity.IsAuthenticated)
-                return RedirectToAction("Login", new { returnUrl = Url.Action("Profile", "Account") });
+                return RedirectToAction("Login", new { returnUrl = Url.Action(returnAction, "Account") });
             if (!(User is CustomerPrincipal) || !User.IsInRole("CUSTOMER")) {
                 Response.SuppressFormsAuthenticationRedirect = true; return new HttpStatusCodeResult(403);
             }
@@ -388,6 +388,58 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        private void ChangePasswordClock(ChangePasswordService service, long id) {
+            var until = service.LockedUntil(id, Request.UserHostAddress ?? "");
+            ViewBag.ChangePasswordUntil = until > DateTime.UtcNow ? until.ToString("o") : "";
+            ViewBag.ChangePasswordServerUtc = DateTime.UtcNow.ToString("o");
+        }
+        [HttpGet]
+        public ActionResult ChangePassword() {
+            var denied = ProfileAccess("ChangePassword"); if (denied != null) return denied;
+            ChangePasswordClock(new ChangePasswordService(), long.Parse(User.Identity.Name));
+            return View(new ChangePasswordViewModel());
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> ChangePassword(ChangePasswordViewModel model) {
+            var denied = ProfileAccess("ChangePassword"); if (denied != null) return denied;
+            var id = long.Parse(User.Identity.Name); var service = new ChangePasswordService();
+            model = model ?? new ChangePasswordViewModel();
+            if (!string.Equals(model.NewPassword, model.ConfirmPassword, StringComparison.Ordinal))
+                ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
+            if (ModelState.IsValid) {
+                try {
+                    var result = service.Change(id, Request.UserHostAddress ?? "", model.CurrentPassword, model.NewPassword);
+                    if (result.Outcome == ChangePasswordOutcome.Success) {
+                        AuthSessions.Revoke(HttpContext);
+                        var delivered = true;
+                        try { await EmailService.SendChangePasswordNoticeAsync(result.Email, result.FullName, DateTime.UtcNow); }
+                        catch (Exception) { delivered = false; System.Diagnostics.Trace.TraceWarning("Change password notification delivery failed."); }
+                        TempData["ChangePasswordCompleteUntil"] = DateTime.UtcNow.AddMinutes(2);
+                        TempData["ChangePasswordMailSent"] = delivered;
+                        return RedirectToAction("ChangePasswordSuccess");
+                    }
+                    switch (result.Outcome) {
+                        case ChangePasswordOutcome.WrongPassword: ModelState.AddModelError("CurrentPassword", "Mật khẩu hiện tại không chính xác."); break;
+                        case ChangePasswordOutcome.InvalidPassword: ModelState.AddModelError("NewPassword", "Mật khẩu mới chưa đáp ứng chính sách hoặc quá dễ đoán."); break;
+                        case ChangePasswordOutcome.SamePassword: ModelState.AddModelError("NewPassword", "Mật khẩu mới phải khác mật khẩu hiện tại."); break;
+                        case ChangePasswordOutcome.Locked: ModelState.AddModelError("", "Bạn đã nhập sai nhiều lần. Vui lòng chờ trước khi thử lại."); break;
+                        case ChangePasswordOutcome.Limited: ModelState.AddModelError("", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."); break;
+                        default: ModelState.AddModelError("", "Tài khoản hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại và thử lại."); break;
+                    }
+                } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException || ex is TimeoutException) {
+                    ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại.");
+                }
+            }
+            ChangePasswordClock(service, id); return View(new ChangePasswordViewModel());
+        }
+        [HttpGet]
+        public ActionResult ChangePasswordSuccess() {
+            NoCache(); var until = TempData.Peek("ChangePasswordCompleteUntil");
+            if (!(until is DateTime) || (DateTime)until <= DateTime.UtcNow) return RedirectToAction("Login");
+            ViewBag.ChangePasswordMailSent = TempData.Peek("ChangePasswordMailSent") is bool && (bool)TempData.Peek("ChangePasswordMailSent");
+            return View();
+        }
+
         private ActionResult RedirectAfterLogin(bool admin, string returnUrl)
         {
             if (admin) return RedirectToAction("Dashboard", "Dashboard");
@@ -408,7 +460,8 @@ namespace webstie_BanSach.Controllers
             return relative == "/" || relative.Equals("/Home", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Home/", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Book", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("/Book/", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase)
-                || relative.Equals("/Account/Profile", StringComparison.OrdinalIgnoreCase);
+                || relative.Equals("/Account/Profile", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/Account/ChangePassword", StringComparison.OrdinalIgnoreCase);
         }
 
         private void SetRememberedEmail(string email, bool remember)
