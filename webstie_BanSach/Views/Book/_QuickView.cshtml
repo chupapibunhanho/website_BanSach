@@ -12,7 +12,8 @@
         <p>@(book.Stock <= 0 ? "Hết hàng" : "Còn " + book.Stock + " sản phẩm")</p>
         <p class="quick-view__description">@(string.IsNullOrWhiteSpace(book.Description) ? "Chưa có mô tả." : book.Description)</p>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary" data-book-id="@book.BookId" disabled>@(book.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")</button>
+            <label>Số lượng <input type="number" class="quick-cart-qty" min="1" max="@Math.Max(1,book.Stock)" value="1" @(book.Stock <= 0 ? "disabled" : "") /></label>
+            <button type="button" class="btn btn-primary" data-cart-add="@book.BookId" @(book.Stock <= 0 ? "disabled" : "")>@(book.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")</button>
             <button type="button" class="btn btn-outline-secondary" data-wishlist-id="@book.BookId" disabled>Yêu thích</button>
             <a class="btn btn-outline-primary" href="@Url.Action("Details", "Book", new { id = book.BookId })">Xem chi tiết</a>
         </div>

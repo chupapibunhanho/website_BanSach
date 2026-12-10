@@ -1,0 +1,36 @@
+@model System.Collections.Generic.IList<webstie_BanSach.Services.CartLine>
+@{ ViewBag.Title = "Giỏ hàng"; }
+<div class="cart-page" id="cart-page">
+    <h1>Giỏ hàng của bạn</h1>
+    <div id="cart-status" role="status" aria-live="polite"></div>
+    <div class="cart-empty" id="cart-empty" @(Model.Count > 0 ? "hidden" : "")>
+        <i class="bi bi-bag" aria-hidden="true"></i><h2>Giỏ hàng của bạn đang trống</h2>
+        <p>Hãy khám phá những cuốn sách dành cho bạn.</p><a class="btn btn-primary" href="@Url.Action("Index", "Book")">Khám phá sách</a>
+    </div>
+    <div class="cart-columns" id="cart-columns" @(Model.Count == 0 ? "hidden" : "")>
+        <section class="cart-list" aria-label="Sản phẩm trong giỏ">
+            <div class="cart-list-head"><label><input type="checkbox" id="cart-select-all" /> Chọn tất cả</label>
+                <button type="button" class="cart-link" id="cart-delete-selected">Xóa đã chọn</button></div>
+            <p id="cart-counts"></p>
+            <div id="cart-lines">
+                @foreach (var item in Model) {
+                    var valid = item.Available && item.Stock > 0 && item.Quantity <= item.Stock;
+                    <article class="cart-line" data-id="@item.Id" data-book="@item.BookId" data-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-stock="@item.Stock" data-available="@item.Available.ToString().ToLowerInvariant()" data-quantity="@item.Quantity">
+                        <input class="cart-select" type="checkbox" aria-label="Chọn @item.Title" @(valid ? "" : "disabled") />
+                        <a href="@Url.Action("Details", "Book", new { id = item.BookId })"><img src="@(string.IsNullOrWhiteSpace(item.CoverUrl) ? Url.Content("~/Content/Images/default-book.jpg") : Url.Content(item.CoverUrl))" alt="Bìa @item.Title" width="96" height="130" loading="lazy" /></a>
+                        <div class="cart-line-info">
+                            <a class="cart-title" href="@Url.Action("Details", "Book", new { id = item.BookId })">@item.Title</a>
+                            <div>@(string.IsNullOrWhiteSpace(item.Authors) ? "Chưa có thông tin tác giả" : item.Authors)</div>
+                            <strong class="cart-price">@item.Price.ToString("N0") ₫</strong>
+                            <p class="cart-warning">@( !item.Available ? "Sách không còn kinh doanh." : item.Stock <= 0 ? "Sách đã hết hàng." : item.Quantity > item.Stock ? "Số lượng vượt tồn kho hiện tại (" + item.Stock + ")." : "Còn " + item.Stock + " cuốn.")</p>
+                            <div class="cart-qty"><button type="button" data-change="-1" aria-label="Giảm số lượng">−</button><input type="number" min="1" max="@Math.Min(1000, Math.Max(1, item.Stock))" value="@item.Quantity" aria-label="Số lượng @item.Title" /><button type="button" data-change="1" aria-label="Tăng số lượng">+</button></div>
+                            <strong class="cart-line-total">@((item.Price * item.Quantity).ToString("N0")) ₫</strong>
+                        </div>
+                        <button class="cart-link cart-remove" type="button" data-title="@item.Title" aria-label="Xóa @item.Title"><i class="bi bi-trash" aria-hidden="true"></i> Xóa</button>
+                    </article>
+                }
+            </div>
+        </section>
+        <aside class="cart-summary"><h2>Tóm tắt đơn hàng</h2><p><span>Sản phẩm được chọn</span><strong id="cart-selected-count">0</strong></p><p><span>Tổng tiền sách</span><strong id="cart-subtotal">0 ₫</strong></p><p><span>Phí vận chuyển</span><span>Tính khi thanh toán</span></p><p><strong>Tổng tạm tính</strong><strong id="cart-total">0 ₫</strong></p><button type="button" class="btn btn-primary w-100" id="cart-checkout" disabled>Tiến hành thanh toán</button><p id="cart-checkout-note">Chức năng thanh toán chưa khả dụng.</p><a class="cart-link" href="@Url.Action("Index", "Book")">← Tiếp tục mua sắm</a></aside>
+    </div>
+</div>

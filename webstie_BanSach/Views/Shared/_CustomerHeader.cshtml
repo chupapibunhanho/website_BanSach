@@ -21,7 +21,7 @@
                 <a class="nav-link d-none d-md-block @(isHome ? "active" : "")" href="@Url.Action("Index", "Home")">TRANG CHỦ</a>
                 <a class="nav-link @(controller.Equals("Book", StringComparison.OrdinalIgnoreCase) ? "active" : "")" href="@Url.Action("Index", "Book")">DANH MỤC</a>
             </nav>
-            <button class="customer-icon btn btn-link ms-3" type="button" aria-label="Giỏ hàng" title="Giỏ hàng chưa triển khai" disabled><i class="bi bi-cart" aria-hidden="true"></i></button>
+            <a class="customer-icon btn btn-link ms-3 position-relative" href="@Url.Action("Index", "Cart")" aria-label="Giỏ hàng"><i class="bi bi-cart" aria-hidden="true"></i><span class="badge bg-danger" id="cart-badge" hidden></span></a>
             <button class="customer-icon btn btn-link ms-3" type="button" aria-label="Yêu thích" title="Yêu thích chưa triển khai" disabled><i class="bi bi-heart" aria-hidden="true"></i></button>
             @if (signedIn && account != null) {
                 <details class="customer-account ms-3"><summary class="btn customer-user-toggle" aria-label="Tài khoản @account.DisplayName"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="customer-account__name">@account.DisplayName</span></summary>

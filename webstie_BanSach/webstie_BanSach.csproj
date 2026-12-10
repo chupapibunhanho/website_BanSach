@@ -134,10 +134,12 @@
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\AccountController.cs" />
+    <Compile Include="Controllers\CartController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
     <Compile Include="Security\PasswordHash.cs" />
     <Compile Include="Security\PasswordPolicy.cs" />
     <Compile Include="Services\EmailService.cs" />
+    <Compile Include="Services\CartService.cs" />
     <Compile Include="Services\RegistrationOtp.cs" />
     <Compile Include="Services\PasswordResetOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />
@@ -428,6 +430,9 @@
     <Content Include="Content\home.css" />
     <Content Include="Content\home-components.css" />
     <Content Include="Content\book-index.css" />
+    <Content Include="Content\cart.css" />
+    <Content Include="Scripts\cart.js" />
+    <Content Include="Views\Cart\Index.cshtml" />
     <Content Include="Content\book-detail.css" />
     <Content Include="Content\Images\Carousel_1.jpg" />
     <Content Include="Content\Images\Carousel_2.jpg" />
