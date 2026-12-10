@@ -1,0 +1,9 @@
+@model webstie_BanSach.Controllers.CheckoutFlow
+@{ ViewBag.Title = "Đặt hàng thành công"; }
+<div class="container py-5"><h1>✓ Đặt hàng thành công!</h1>
+<p>Đặt hàng thành công – Thanh toán khi nhận hàng. Trạng thái: Chưa thanh toán.</p>
+<p>Mã đơn hàng: <strong>@Model.OrderCode</strong></p>@if (Model.OrderCreatedAtUtc != DateTime.MinValue) { <p>Thời gian: @Model.OrderCreatedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</p> }
+<ul>@foreach (var item in Model.Quote.Lines) { <li>@item.Title × @item.Quantity — @item.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</li> }</ul>
+<p>Người nhận: @Model.Name · Điện thoại: @(String.IsNullOrEmpty(Model.Phone) ? "" : "****" + Model.Phone.Substring(Math.Max(0, Model.Phone.Length - 4)))</p>
+<p>Tổng thanh toán: @((Model.Quote.Subtotal + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p>
+<p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a></div>

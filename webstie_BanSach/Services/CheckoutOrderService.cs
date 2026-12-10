@@ -1,0 +1,69 @@
+using System;
+using System.Linq;
+using System.Transactions;
+using webstie_BanSach.Models;
+
+namespace webstie_BanSach.Services
+{
+    public sealed class CheckoutOrderService
+    {
+        public const decimal ShippingFee = 25000m;
+
+        // The random code is fixed when the checkout starts and has a unique constraint in SQL Server.
+        public long Place(string orderCode, long? userId, CheckoutQuote quote, string name, string email, string phone, string address)
+        {
+            using (var tx = new TransactionScope(TransactionScopeOption.Required,
+                new TransactionOptions { IsolationLevel = IsolationLevel.Serializable, Timeout = TimeSpan.FromSeconds(30) }))
+            using (var db = new DatabaseDataContext())
+            {
+                var existing = db.Orders.SingleOrDefault(x => x.OrderCode == orderCode);
+                if (existing != null) {
+                    if (existing.UserId != userId) throw new InvalidOperationException("Phiên đặt hàng không hợp lệ.");
+                    tx.Complete(); return existing.OrderId;
+                }
+                if (userId.HasValue)
+                {
+                    var locked = db.ExecuteQuery<long>("SELECT UserId FROM dbo.Users WITH (UPDLOCK,HOLDLOCK) WHERE UserId={0} AND IsActive=1", userId.Value).ToList();
+                    if (locked.Count != 1) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
+                }
+                var bookIds = quote.Lines.Select(x => x.BookId).Distinct().OrderBy(x => x).ToArray();
+                var books = db.Books.Where(b => bookIds.Contains(b.BookId)).ToList();
+                if (books.Count != bookIds.Length) throw new InvalidOperationException("Một số sách không còn tồn tại.");
+                foreach (var line in quote.Lines.OrderBy(x => x.BookId))
+                {
+                    var lockedBook = db.ExecuteQuery<long>("SELECT BookId FROM dbo.Books WITH (UPDLOCK,HOLDLOCK) WHERE BookId={0}", line.BookId).ToList();
+                    var b = books.Single(x => x.BookId == line.BookId);
+                    db.Refresh(System.Data.Linq.RefreshMode.OverwriteCurrentValues, b);
+                    if (lockedBook.Count != 1 || !b.Active || b.IsDeleted || b.Stock < line.Quantity)
+                        throw new InvalidOperationException("Sách không còn bán hoặc không đủ tồn kho: " + line.Title);
+                    if (b.Price != line.UnitPrice) throw new InvalidOperationException("Giá sách đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.");
+                }
+                var method = db.PaymentMethods.SingleOrDefault(x => x.MethodCode == "COD");
+                if (method == null) throw new InvalidOperationException("Phương thức COD chưa khả dụng.");
+                var order = new Order { OrderCode = orderCode, UserId = userId, BuyerName = name, BuyerEmail = email,
+                    BuyerPhone = phone, ShipAddress = address, StatusCode = "PENDING", PaymentStatusCode = "UNPAID",
+                    PaymentMethodId = method.MethodId, Subtotal = quote.Subtotal, DiscountTotal = 0, ShippingFee = ShippingFee, CreatedAtUtc = DateTime.UtcNow };
+                db.Orders.InsertOnSubmit(order); db.SubmitChanges();
+                foreach (var line in quote.Lines)
+                    db.OrderItems.InsertOnSubmit(new OrderItem { OrderId = order.OrderId, BookId = line.BookId, Quantity = line.Quantity, UnitPrice = line.UnitPrice });
+                db.SubmitChanges(); // TR_OrderItems_CheckStock checks and deducts stock.
+                if (userId.HasValue && quote.Lines.Any(x => x.CartItemId.HasValue))
+                {
+                    var ids = quote.Lines.Where(x => x.CartItemId.HasValue).Select(x => x.CartItemId.Value).ToArray();
+                    var items = (from c in db.ShoppingCarts join i in db.CartItems on c.CartId equals i.CartId
+                                 where c.UserId == userId.Value && ids.Contains(i.CartItemId) select i).ToList();
+                    if (items.Count != ids.Length) throw new InvalidOperationException("Giỏ hàng đã thay đổi, vui lòng kiểm tra lại.");
+                    foreach (var item in items)
+                    {
+                        var selected = quote.Lines.Single(x => x.CartItemId == item.CartItemId);
+                        if (item.BookId != selected.BookId || item.Quantity < selected.Quantity) throw new InvalidOperationException("Giỏ hàng đã thay đổi, vui lòng kiểm tra lại.");
+                        if (item.Quantity == selected.Quantity) db.CartItems.DeleteOnSubmit(item);
+                        else item.Quantity -= selected.Quantity;
+                    }
+                    db.SubmitChanges();
+                }
+                tx.Complete(); return order.OrderId;
+            }
+        }
+    }
+}

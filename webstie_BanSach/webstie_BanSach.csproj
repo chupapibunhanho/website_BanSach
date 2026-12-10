@@ -135,11 +135,15 @@
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\CartController.cs" />
+    <Compile Include="Controllers\CheckoutController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
     <Compile Include="Security\PasswordHash.cs" />
     <Compile Include="Security\PasswordPolicy.cs" />
     <Compile Include="Services\EmailService.cs" />
     <Compile Include="Services\CartService.cs" />
+    <Compile Include="Services\CheckoutQuoteService.cs" />
+    <Compile Include="Services\CheckoutOrderService.cs" />
+    <Compile Include="Services\CheckoutEmailVerification.cs" />
     <Compile Include="Services\RegistrationOtp.cs" />
     <Compile Include="Services\PasswordResetOtp.cs" />
     <Compile Include="ViewModels\RegisterViewModel.cs" />
@@ -431,6 +435,11 @@
     <Content Include="Content\home-components.css" />
     <Content Include="Content\book-index.css" />
     <Content Include="Content\cart.css" />
+    <Content Include="Content\checkout.css" />
+    <Content Include="Scripts\checkout.js" />
+    <Content Include="Views\Checkout\Index.cshtml" />
+    <Content Include="Views\Checkout\Expired.cshtml" />
+    <Content Include="Views\Checkout\Success.cshtml" />
     <Content Include="Scripts\cart.js" />
     <Content Include="Views\Cart\Index.cshtml" />
     <Content Include="Content\book-detail.css" />

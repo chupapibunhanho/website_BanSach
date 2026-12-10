@@ -114,6 +114,18 @@
         ]);
     }
     document.addEventListener('click', function (event) {
+        var buy = event.target.closest('[data-buy-now]');
+        if (buy) {
+            if (pending || buy.disabled) return;
+            var block = buy.closest('.quick-view') || buy.closest('.detail-body');
+            var quantityInput = block && block.querySelector('.quick-cart-qty, .detail-qty input');
+            var quantity = quantityInput ? Number(quantityInput.value) : 1;
+            if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) { show('Số lượng không hợp lệ', 'Vui lòng nhập số nguyên dương hợp lệ.', [{ label: 'Đóng', dismiss: true }]); return; }
+            setPending(true); buy.disabled = true;
+            request(app.dataset.buyNow, { bookId:buy.dataset.buyNow, quantity:quantity }).done(function (d) { location.assign(d.redirect); })
+                .fail(error).always(function () { setPending(false); buy.disabled = false; });
+            return;
+        }
         var add = event.target.closest('[data-cart-add]');
         if (add) {
             if (app.dataset.customer !== 'true') { loginPrompt(); return; }
@@ -151,9 +163,8 @@
             var ids = Array.from(page.querySelectorAll('.cart-select:checked')).map(function (x) { return x.closest('.cart-line').dataset.id; });
             if (!ids.length) return;
             setPending(true);
-            request(app.dataset.validate, { ids: ids }).done(function (d) {
-                show('Thanh toán chưa khả dụng', d.message, [{ label: 'Đóng', dismiss: true }]);
-            }).fail(function (xhr) { error(xhr); refreshPage(); }).always(function () { setPending(false); });
+            request(app.dataset.checkout, { ids: ids }).done(function (d) { location.assign(d.redirect); })
+                .fail(function (xhr) { error(xhr); refreshPage(); }).always(function () { setPending(false); });
         });
         totals();
     }

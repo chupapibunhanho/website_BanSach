@@ -1,0 +1,54 @@
+@model webstie_BanSach.Controllers.CheckoutFlow
+@{ ViewBag.Title = "Thanh toán"; }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")" /> }
+<div class="checkout-page">
+    <nav><a href="@Url.Action("Index", "Home")">Trang chủ</a> / <span>Thanh toán</span></nav>
+    <h1>Thanh toán</h1>
+    <div class="checkout-columns">
+        <section class="checkout-panel">
+            <h2>Thông tin giao hàng</h2>
+            <p>@(Model.UserId.HasValue ? "Đặt hàng bằng tài khoản khách hàng." : "Bạn đang đặt hàng với tư cách khách vãng lai.")</p>
+            @using (Html.BeginForm("Place", "Checkout", FormMethod.Post, new { id = "checkout-form" })) {
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="token" value="@Model.Token" />
+                @Html.ValidationSummary(false, "", new { @class = "checkout-errors", role = "alert" })
+                if (Model.Addresses != null && Model.Addresses.Count > 0) {
+                    <label>Địa chỉ đã lưu<select id="checkout-saved-address"><option value="">Nhập địa chỉ khác</option>
+                        @foreach (var saved in Model.Addresses) { <option value="@saved.Id" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Address" data-city="@saved.City">@saved.Name — @saved.Address, @saved.City</option> }
+                    </select></label>
+                }
+                <label>Họ và tên<input name="name" value="@Model.Name" required maxlength="128" autocomplete="name" /></label>
+                <label>Email<input id="checkout-email" name="email" type="email" value="@Model.Email" required maxlength="255" autocomplete="email" /></label>
+                if (!Model.UserId.HasValue) {
+                    <div id="checkout-otp" data-send="@Url.Action("SendCode", "Checkout")" data-verify="@Url.Action("VerifyCode", "Checkout")">
+                        <button type="button" id="checkout-send-code" class="btn btn-outline-primary">Gửi mã xác thực email</button>
+                        <label>Mã xác thực<input id="checkout-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
+                        <button type="button" id="checkout-verify-code" class="btn btn-outline-primary">Xác thực mã</button>
+                        <p id="checkout-otp-status" role="status" aria-live="polite"></p>
+                    </div>
+                }
+                <label>Số điện thoại<input name="phone" value="@Model.Phone" type="tel" required maxlength="20" autocomplete="tel" /></label>
+                <label>Tỉnh / Thành phố<input name="city" value="@Model.City" required maxlength="100" /></label>
+                <label>Phường / Xã<input name="ward" value="@Model.Ward" required maxlength="100" /></label>
+                <label>Địa chỉ cụ thể<input name="address" value="@Model.Address" required maxlength="255" autocomplete="street-address" /></label>
+                <h2>Phương thức thanh toán</h2>
+                <p><strong>Thanh toán khi nhận hàng (COD)</strong><br />Đơn hàng chưa được thanh toán khi đặt thành công.</p>
+                <p>VNPay và MoMo chưa khả dụng.</p>
+                <button type="submit" class="btn btn-primary checkout-submit">Đặt hàng</button>
+            }
+        </section>
+        <aside class="checkout-panel checkout-summary">
+            <h2>Đơn hàng</h2>
+            @foreach (var line in Model.Quote.Lines) {
+                <div class="checkout-item"><img src="@(String.IsNullOrWhiteSpace(line.CoverUrl) ? Url.Content("~/Content/Images/default-book.jpg") : Url.Content(line.CoverUrl))" alt="Bìa @line.Title" width="56" height="76" />
+                    <div><strong>@line.Title</strong><br />@line.Quantity × @line.UnitPrice.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</div><strong>@line.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></div>
+            }
+            <p><span>Tạm tính</span><strong>@Model.Quote.Subtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
+            <p><span>Giảm giá</span><strong>0 ₫</strong></p>
+            <p><span>Phí vận chuyển</span><strong>@webstie_BanSach.Services.CheckoutOrderService.ShippingFee.ToString("N0") ₫</strong></p>
+            <p><strong>Tổng thanh toán</strong><strong>@((Model.Quote.Subtotal + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
+            <a href="@Url.Action("Index", Model.UserId.HasValue ? "Cart" : "Book")">← Quay lại</a>
+        </aside>
+    </div>
+</div>
+@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")"></script> }
