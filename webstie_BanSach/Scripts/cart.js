@@ -8,6 +8,7 @@
     var page = document.getElementById('cart-page'), pending = false, pendingRemove = [], badgeSequence = 0, snapshotEpoch = 0;
     var token = app.querySelector('input[name="__RequestVerificationToken"]').value;
     function badgeCount(count) { badgeSequence++; if (!badge) return; badge.hidden = !count; badge.textContent = count ? String(count) : ''; }
+    document.addEventListener('cart:count', function (event) { if (event.detail && typeof event.detail.count === 'number') badgeCount(event.detail.count); });
     function text(el, value) { el.textContent = value == null ? '' : String(value); }
     function money(cents) { return (cents / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' ₫'; }
     function show(titleText, message, buttons) {

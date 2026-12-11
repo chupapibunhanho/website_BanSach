@@ -75,8 +75,7 @@ namespace webstie_BanSach.Controllers
                     AuthSessions.Succeeded(model.Email, ip);
                     var checkoutFlow = Session["checkout-flow"] as CheckoutFlow;
                     var transferCheckout = string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase) &&
-                        Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"] &&
-                        string.Equals(model.ReturnUrl, Url.Action("Index", "Checkout"), StringComparison.OrdinalIgnoreCase);
+                        checkoutFlow != null && !checkoutFlow.UserId.HasValue && !checkoutFlow.OrderId.HasValue && checkoutFlow.ExpiresUtc > DateTime.UtcNow;
                     if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
                     SetRememberedEmail(model.Email, model.RememberMe);
                     AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe, user.Password, roleName);
@@ -523,6 +522,7 @@ namespace webstie_BanSach.Controllers
                 || relative.Equals("/Checkout", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Checkout/Index", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/Profile", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/AddressList", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/Wishlist", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Wishlist/Index", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/ChangePassword", StringComparison.OrdinalIgnoreCase);
         }
 

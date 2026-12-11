@@ -40,6 +40,6 @@
         <button type="button" class="btn btn-sm btn-add-to-cart" data-cart-add="@Model.BookId" data-stock="@Model.Stock" title="@(Model.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")" @(Model.Stock <= 0 ? "disabled" : "")>
             <i class="bi @(Model.Stock <= 0 ? "bi-slash-circle" : "bi-cart-plus")" aria-hidden="true"></i><span>@(Model.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")</span>
         </button>
-        <button type="button" class="btn btn-sm btn-wishlist wishlist-btn" data-wishlist-id="@Model.BookId" title="Yêu thích chưa triển khai" aria-label="Yêu thích" disabled><i class="bi bi-heart" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-sm btn-wishlist wishlist-btn" data-wishlist-id="@Model.BookId" title="Yêu thích" aria-label="Yêu thích" aria-pressed="false"><i class="bi bi-heart" aria-hidden="true"></i></button>
     </div>
 </div>
