@@ -30,7 +30,7 @@ namespace webstie_BanSach.Controllers
             else context.Result = new HttpStatusCodeResult(signedIn ? 403 : 401);
         }
 
-        [HttpGet] public ActionResult Index() { return View(service.Get(CurrentId)); }
+        [HttpGet] public ActionResult Index() { var selected=Session["cart-voucher"] as VoucherSelection; ViewBag.CartVoucherCode=selected!=null && selected.UserId==CurrentId ? selected.Code : ""; return View(service.Get(CurrentId)); }
         [HttpGet] public ActionResult Summary() { return Json(new { count = service.Count(CurrentId) }, JsonRequestBehavior.AllowGet); }
         [HttpGet] public ActionResult Items() { return Json(new { lines = service.Get(CurrentId) }, JsonRequestBehavior.AllowGet); }
 
@@ -68,6 +68,30 @@ namespace webstie_BanSach.Controllers
             if (lines.Count != ids.Length || lines.Any(x => !x.Available || x.Quantity <= 0 || x.Quantity > x.Stock))
                 return Error("Một số sản phẩm không còn hợp lệ. Vui lòng kiểm tra lại giỏ hàng.");
             return Json(new { success = true, lines, subtotal = lines.Sum(x => x.Price * x.Quantity), message = "Chức năng thanh toán chưa khả dụng." });
+        }
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult Voucher(string operation, long[] ids, string code) {
+            if(!ModelState.IsValid) return Error("Dữ liệu không hợp lệ.");
+            var selection=Session["cart-voucher"] as VoucherSelection;
+            if(selection!=null && selection.UserId!=CurrentId) { Session.Remove("cart-voucher"); selection=null; }
+            if(operation=="preview" && selection!=null && !string.Equals(selection.Code,code,StringComparison.OrdinalIgnoreCase)) return Error("Mã giảm giá đã thay đổi. Vui lòng tải lại giỏ hàng.");
+            if(operation=="remove") { Session.Remove("cart-voucher"); return Json(new {success=true,code="",discount=0m}); }
+            if(operation!="apply" && operation!="preview" && operation!="choices") return Error("Yêu cầu không hợp lệ.");
+            if(operation=="apply" && string.IsNullOrWhiteSpace(code)) return Error("Vui lòng nhập mã giảm giá.");
+            if(operation=="preview" && selection==null && !string.IsNullOrEmpty(code)) return Error("Mã giảm giá không còn được chọn. Vui lòng áp dụng lại.");
+            if(ids==null || ids.Length==0) return Error("Vui lòng chọn ít nhất một sản phẩm để áp dụng mã giảm giá.");
+            try {
+                var quote=new CheckoutQuoteService().Cart(CurrentId,ids);
+                var vouchers=new VoucherService();
+                if(operation=="choices") return Json(new {success=true,subtotal=quote.Subtotal,choices=vouchers.List(CurrentId,quote.Subtotal)});
+                if(operation=="apply" && !RegistrationOtp.Consume("voucher-apply",CurrentId.ToString(),Request.UserHostAddress ?? "",30)) return Error("Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.");
+                var selectedCode=operation=="apply" ? code : selection==null?null:selection.Code;
+                if(string.IsNullOrEmpty(selectedCode)) return Json(new {success=true,code="",discount=0m,subtotal=quote.Subtotal});
+                var result=vouchers.Validate(CurrentId,selectedCode,quote.Subtotal);
+                if(operation=="apply") Session["cart-voucher"]=new VoucherSelection {UserId=CurrentId,Code=result.Code};
+                return Json(new {success=true,code=result.Code,discount=result.Discount,subtotal=quote.Subtotal});
+            } catch(VoucherException ex) { if(operation=="preview")Session.Remove("cart-voucher"); return Error(ex.Message); }
+            catch(InvalidOperationException ex) { return Error(ex.Message); }
         }
         private ActionResult Snapshot() { var lines = service.Get(CurrentId); return Json(new { success = true, count = lines.Sum(x => (long)x.Quantity), lines }); }
         private ActionResult Error(string message) { Response.StatusCode = 400; Response.TrySkipIisCustomErrors = true; return Json(new { success = false, message }); }

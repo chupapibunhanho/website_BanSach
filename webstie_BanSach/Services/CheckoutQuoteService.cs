@@ -58,9 +58,11 @@ namespace webstie_BanSach.Services
                             where c.UserId == userId && ids.Contains(i.CartItemId)
                             select new { i.CartItemId, i.BookId, i.Quantity, b.Title, b.CoverUrl,
                                 b.Stock, b.Price, b.Active, b.IsDeleted }).ToList();
-                if (rows.Count != ids.Length || rows.Any(x => !x.Active || x.IsDeleted ||
-                    x.Quantity <= 0 || x.Quantity > CartService.MaxQuantity || x.Stock < x.Quantity))
-                    throw new InvalidOperationException("Một số sản phẩm không thuộc giỏ hàng hoặc không còn đủ điều kiện mua.");
+                if (rows.Count != ids.Length) throw new InvalidOperationException("Sản phẩm không tồn tại hoặc không thuộc giỏ hàng của bạn.");
+                if (rows.Any(x => !x.Active || x.IsDeleted)) throw new InvalidOperationException("Một số sách không còn kinh doanh.");
+                if (rows.Any(x => x.Stock <= 0)) throw new InvalidOperationException("Một số sách đã hết hàng.");
+                if (rows.Any(x => x.Quantity <= 0 || x.Quantity > CartService.MaxQuantity)) throw new InvalidOperationException("Số lượng sách không hợp lệ.");
+                if (rows.Any(x => x.Stock < x.Quantity)) throw new InvalidOperationException("Số lượng sách vượt tồn kho hiện tại.");
                 return Validate(rows.Select(x => new CheckoutQuoteLine { BookId = x.BookId, CartItemId = x.CartItemId,
                     Quantity = x.Quantity, Title = x.Title, CoverUrl = x.CoverUrl, Stock = x.Stock, UnitPrice = x.Price }).ToList());
             }

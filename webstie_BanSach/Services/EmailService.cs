@@ -26,6 +26,7 @@ namespace webstie_BanSach.Services
         public string PaymentStatus { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Discount { get; set; }
+        public string VoucherCode { get; set; }
         public decimal ShippingFee { get; set; }
         public IList<OrderEmailLine> Lines { get; set; }
     }
@@ -108,7 +109,7 @@ namespace webstie_BanSach.Services
                     .Append("</td><td align='right'>").Append(HttpUtility.HtmlEncode(money(line.UnitPrice))).Append("</td></tr>");
             }
             html.Append("</table>");
-            var summary = "Tạm tính: " + money(order.Subtotal) + "\nGiảm giá: " + money(order.Discount) +
+            var summary = "Tạm tính: " + money(order.Subtotal) + (string.IsNullOrEmpty(order.VoucherCode)?"":"\nMã giảm giá: " + order.VoucherCode) + "\nGiảm giá: " + money(order.Discount) +
                 "\nVận chuyển: " + money(order.ShippingFee) + "\nTổng tiền: " + money(order.Subtotal - order.Discount + order.ShippingFee) +
                 "\nPhương thức: " + order.PaymentMethod + "\nTrạng thái đơn: " + order.OrderStatus + "\nTrạng thái thanh toán: " + order.PaymentStatus;
             plain.AppendLine(summary);

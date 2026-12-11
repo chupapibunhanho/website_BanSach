@@ -5,5 +5,9 @@
 <p>Mã đơn hàng: <strong>@Model.OrderCode</strong></p>@if (Model.OrderCreatedAtUtc != DateTime.MinValue) { <p>Thời gian: @Model.OrderCreatedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</p> }
 <ul>@foreach (var item in Model.Quote.Lines) { <li>@item.Title × @item.Quantity — @item.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</li> }</ul>
 <p>Người nhận: @Model.Name · Điện thoại: @(String.IsNullOrEmpty(Model.Phone) ? "" : "****" + Model.Phone.Substring(Math.Max(0, Model.Phone.Length - 4)))</p>
-<p>Tổng thanh toán: @((Model.Quote.Subtotal + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p>
+@if(Model.OrderCreatedAtUtc!=DateTime.MinValue) { <p>Tạm tính: @Model.OrderSubtotal.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+if(!String.IsNullOrEmpty(Model.OrderVoucherCode)) { <p>Mã giảm giá: @Model.OrderVoucherCode</p> }
+<p>Giảm giá: @Model.OrderDiscount.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p><p>Phí vận chuyển: @Model.OrderShipping.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+<p>Tổng thanh toán: @((Model.OrderSubtotal-Model.OrderDiscount+Model.OrderShipping).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p> }
+else { <p>Không thể tải chi tiết số tiền đã lưu. Vui lòng kiểm tra lại đơn hàng sau.</p> }
 <p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a></div>

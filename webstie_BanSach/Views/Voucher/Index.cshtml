@@ -1,0 +1,13 @@
+@model System.Collections.Generic.IList<webstie_BanSach.Services.VoucherCard>
+@{ ViewBag.Title="Ưu đãi và mã giảm giá"; Layout="~/Views/Shared/_Layout.cshtml"; }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/account-profile.css")?v=1"/><link rel="stylesheet" href="@Url.Content("~/Content/voucher.css")?v=1"/> }
+<div class="profile-page voucher-page">@Html.Partial("_AccountSidebar")<section class="profile-card"><h1>Ưu đãi và mã giảm giá</h1><p>Các mã đang hoạt động được công khai cho khách hàng; lịch sử sử dụng chỉ thuộc tài khoản của bạn.</p>
+<div class="voucher-tabs" role="group" aria-label="Lọc mã giảm giá"><button type="button" data-voucher-tab="available" aria-pressed="true">Khả dụng</button><button type="button" data-voucher-tab="used" aria-pressed="false">Đã sử dụng</button><button type="button" data-voucher-tab="unavailable" aria-pressed="false">Không khả dụng</button></div>
+<div class="voucher-card-list">@foreach(var v in Model) { var category=v.Used?"used":v.Status=="Khả dụng"?"available":"unavailable";
+<article class="voucher-card" data-voucher-category="@category" @(category=="available"?"":"hidden")><div class="voucher-value">@(v.Used ? "Đã dùng" : v.Type=="PERCENT" ? v.Value.ToString("0.##") + "%" : v.Value.ToString("N0") + " ₫")</div><div class="voucher-details"><strong>@v.Code</strong><span class="voucher-status">@v.Status</span>
+@if(v.Used){<p>Đã giảm @v.AmountApplied.Value.ToString("N0") ₫ · Đơn @v.OrderCode</p><p>Sử dụng lúc @v.RedeemedAtUtc.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}else{<p>@(v.Remaining.HasValue ? "Còn " + Math.Max(0,v.Remaining.Value) + " lượt" : "Không giới hạn lượt")</p>}
+<details><summary>Xem điều kiện</summary><p>Mỗi tài khoản sử dụng tối đa một lần. Áp dụng trên tiền sách; không áp dụng cho phí vận chuyển.</p></details>
+@if(!v.Used && v.Status=="Khả dụng"){<button type="button" class="voucher-link" data-voucher-copy="@v.Code">Sao chép mã</button>}</div></article> }</div>
+<p id="voucher-list-empty" @(Model.Any(v=>!v.Used && v.Status=="Khả dụng")?"hidden":"")>Chưa có mã phù hợp trong mục này.</p><p id="voucher-copy-status" role="status" aria-live="polite"></p>
+</section></div>
+@section scripts { <script src="@Url.Content("~/Scripts/voucher.js")?v=1"></script> }

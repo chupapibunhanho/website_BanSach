@@ -1,6 +1,6 @@
 @model webstie_BanSach.Controllers.CheckoutFlow
 @{ ViewBag.Title = "Thanh toán"; }
-@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-address-20261211" /> }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-address-20261211" /><link rel="stylesheet" href="@Url.Content("~/Content/voucher.css")?v=fix-20261211"/> }
 <div class="checkout-page">
     <nav><a href="@Url.Action("Index", "Home")">Trang chủ</a> / <span>Thanh toán</span></nav>
     <h1>Thanh toán</h1>
@@ -61,10 +61,12 @@
                 <div class="checkout-item"><img src="@(String.IsNullOrWhiteSpace(line.CoverUrl) ? Url.Content("~/Content/Images/default-book.jpg") : Url.Content(line.CoverUrl))" alt="Bìa @line.Title" width="56" height="76" />
                     <div><strong>@line.Title</strong><br />@line.Quantity × @line.UnitPrice.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</div><strong>@line.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></div>
             }
-            <p><span>Tạm tính</span><strong>@Model.Quote.Subtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
-            <p><span>Giảm giá</span><strong>0 ₫</strong></p>
+            <p><span>Tạm tính</span><strong id="checkout-subtotal">@Model.Quote.Subtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
+            @if(Model.UserId.HasValue) { @Html.Partial("_VoucherPanel",new webstie_BanSach.Services.VoucherPanelModel {Checkout=true,Code=Model.VoucherCode,Token=Model.Token,Subtotal=Model.Quote.Subtotal,Discount=Model.VoucherDiscount}) }
+            else { <div class="voucher-panel"><h3>Mã giảm giá</h3><p>Vui lòng đăng nhập để sử dụng mã giảm giá.</p><button type="submit" form="checkout-form" class="voucher-link" formnovalidate formaction="@Url.Action("BeginLogin","Checkout")">Đăng nhập</button></div> }
+            <p><span>Giảm giá</span><strong id="checkout-discount">@Model.VoucherDiscount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
             <p><span>Phí vận chuyển</span><strong>@webstie_BanSach.Services.CheckoutOrderService.ShippingFee.ToString("N0") ₫</strong></p>
-            <p><strong>Tổng thanh toán</strong><strong>@((Model.Quote.Subtotal + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
+            <p><strong>Tổng thanh toán</strong><strong id="checkout-total">@((Model.Quote.Subtotal-Model.VoucherDiscount + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
             <a href="@Url.Action("Index", Model.UserId.HasValue ? "Cart" : "Book")">← Quay lại</a>
         </aside>
     </div>
@@ -76,4 +78,4 @@
     @if(Model.Addresses==null || Model.Addresses.Count==0){<p>Bạn chưa có địa chỉ được lưu.</p>}
     </div><div class="modal-footer"><button type="submit" form="checkout-form" class="btn btn-light" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">Thêm địa chỉ mới</button><button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button><button type="button" id="checkout-confirm-address" class="btn btn-primary" data-bs-dismiss="modal">Xác nhận địa chỉ</button></div></div></div></div>
 }
-@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-address-20261211"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-address-20261211"></script><script src="@Url.Content("~/Scripts/voucher.js")?v=fix-20261211"></script> }

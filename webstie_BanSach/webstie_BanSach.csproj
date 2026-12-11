@@ -135,6 +135,8 @@
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\WishlistController.cs" />
+    <Compile Include="Controllers\VoucherController.cs" />
+    <Compile Include="Services\VoucherService.cs" />
     <Compile Include="Services\WishlistService.cs" />
     <Compile Include="ViewModels\WishlistViewModels.cs" />
     <Compile Include="ViewModels\ProfileViewModel.cs" />
@@ -426,6 +428,10 @@
     <Content Include="Content\customer.css" />
     <Content Include="Content\account-profile.css" />
     <Content Include="Content\wishlist.css" />
+    <Content Include="Content\voucher.css" />
+    <Content Include="Scripts\voucher.js" />
+    <Content Include="Views\Shared\_VoucherPanel.cshtml" />
+    <Content Include="Views\Voucher\Index.cshtml" />
     <Content Include="Content\account-address.css" />
     <Content Include="Content\account-password.css" />
     <Content Include="Content\login.css" />

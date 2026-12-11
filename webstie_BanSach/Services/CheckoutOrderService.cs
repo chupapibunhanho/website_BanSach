@@ -10,7 +10,7 @@ namespace webstie_BanSach.Services
         public const decimal ShippingFee = 25000m;
 
         // The random code is fixed when the checkout starts and has a unique constraint in SQL Server.
-        public long Place(string orderCode, long? userId, CheckoutQuote quote, string name, string email, string phone, string address, long? selectedAddressId = null, string selectedAddressVersion = null, string selectedLine = null, string selectedCity = null)
+        public long Place(string orderCode, long? userId, CheckoutQuote quote, string name, string email, string phone, string address, long? selectedAddressId = null, string selectedAddressVersion = null, string selectedLine = null, string selectedCity = null, string voucherCode = null, decimal? expectedDiscount = null)
         {
             using (var tx = new TransactionScope(TransactionScopeOption.Required,
                 new TransactionOptions { IsolationLevel = IsolationLevel.Serializable, Timeout = TimeSpan.FromSeconds(30) }))
@@ -44,15 +44,25 @@ namespace webstie_BanSach.Services
                         throw new InvalidOperationException("Sách không còn bán hoặc không đủ tồn kho: " + line.Title);
                     if (b.Price != line.UnitPrice) throw new InvalidOperationException("Giá sách đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.");
                 }
+                VoucherQuote voucher=null;
+                if(!string.IsNullOrEmpty(voucherCode)) {
+                    if(!userId.HasValue) throw new VoucherException("Vui lòng đăng nhập để sử dụng mã giảm giá.");
+                    voucher=new VoucherService().Validate(db,userId.Value,voucherCode,quote.Subtotal,true);
+                    if(!expectedDiscount.HasValue || expectedDiscount.Value!=voucher.Discount) throw new VoucherException("Mức giảm giá đã thay đổi. Vui lòng áp dụng lại mã và xác nhận.");
+                }
                 var method = db.PaymentMethods.SingleOrDefault(x => x.MethodCode == "COD");
                 if (method == null) throw new InvalidOperationException("Phương thức COD chưa khả dụng.");
                 var order = new Order { OrderCode = orderCode, UserId = userId, BuyerName = name, BuyerEmail = email,
                     BuyerPhone = phone, ShipAddress = address, StatusCode = "PENDING", PaymentStatusCode = "UNPAID",
-                    PaymentMethodId = method.MethodId, Subtotal = quote.Subtotal, DiscountTotal = 0, ShippingFee = ShippingFee, CreatedAtUtc = DateTime.UtcNow };
+                    PaymentMethodId = method.MethodId, Subtotal = quote.Subtotal, DiscountTotal = voucher == null ? 0 : voucher.Discount, ShippingFee = ShippingFee, CreatedAtUtc = DateTime.UtcNow };
                 db.Orders.InsertOnSubmit(order); db.SubmitChanges();
                 foreach (var line in quote.Lines)
                     db.OrderItems.InsertOnSubmit(new OrderItem { OrderId = order.OrderId, BookId = line.BookId, Quantity = line.Quantity, UnitPrice = line.UnitPrice });
                 db.SubmitChanges(); // TR_OrderItems_CheckStock checks and deducts stock.
+                if(voucher!=null) {
+                    db.CouponRedemptions.InsertOnSubmit(new CouponRedemption {CouponId=voucher.CouponId,OrderId=order.OrderId,UserId=userId.Value,AmountApplied=voucher.Discount,RedeemedAtUtc=DateTime.UtcNow});
+                    db.SubmitChanges(); // Trigger increments UsedCount in this transaction.
+                }
                 if (userId.HasValue && quote.Lines.Any(x => x.CartItemId.HasValue))
                 {
                     var ids = quote.Lines.Where(x => x.CartItemId.HasValue).Select(x => x.CartItemId.Value).ToArray();

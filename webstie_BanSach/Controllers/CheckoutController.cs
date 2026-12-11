@@ -24,6 +24,8 @@ namespace webstie_BanSach.Controllers
         public System.Collections.Generic.IList<webstie_BanSach.ViewModels.AddressItem> Addresses;
         public long? SelectedAddressId;
         public string SelectedAddressVersion;
+        public string VoucherCode, OrderVoucherCode;
+        public decimal VoucherDiscount, OrderSubtotal, OrderDiscount, OrderShipping;
     }
     public sealed class CheckoutController : Controller
     {
@@ -113,14 +115,25 @@ namespace webstie_BanSach.Controllers
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
         [HttpPost, ValidateAntiForgeryToken]
-        public ActionResult FromCart(long[] ids) {
+        public ActionResult FromCart(long[] ids, string confirmedVoucher) {
             if (!CustomerId.HasValue) { Response.SuppressFormsAuthenticationRedirect = true; return new HttpStatusCodeResult(401); }
             if (!ModelState.IsValid) return new HttpStatusCodeResult(400);
-            try { Create(quotes.Cart(CustomerId.Value, ids)); return Json(new { redirect = Url.Action("Index") }); }
+            try {
+                var f=Create(quotes.Cart(CustomerId.Value, ids)); var selected=Session["cart-voucher"] as VoucherSelection;
+                if(selected!=null && selected.UserId==CustomerId.Value && !string.IsNullOrEmpty(confirmedVoucher) && string.Equals(selected.Code,confirmedVoucher,StringComparison.OrdinalIgnoreCase)) {
+                    try { var voucher=new VoucherService().Validate(CustomerId.Value,selected.Code,f.Quote.Subtotal); f.VoucherCode=voucher.Code; f.VoucherDiscount=voucher.Discount; }
+                    catch(VoucherException ex) { Session.Remove("cart-voucher"); TempData["CheckoutNotice"]=ex.Message+" Vui lòng chọn lại mã."; }
+                }
+                return Json(new { redirect = Url.Action("Index") });
+            }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
         [HttpGet] public ActionResult Index() {
             var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success");
+            if(f.UserId.HasValue && !string.IsNullOrEmpty(f.VoucherCode)) {
+                try { VerifyCurrentQuote(f); var voucher=new VoucherService().Validate(f.UserId.Value,f.VoucherCode,f.Quote.Subtotal); f.VoucherDiscount=voucher.Discount; }
+                catch(InvalidOperationException ex) { f.VoucherCode=null; f.VoucherDiscount=0; Session.Remove("cart-voucher"); TempData["CheckoutNotice"]=ex is VoucherException?ex.Message:"Sản phẩm đã thay đổi. Vui lòng kiểm tra lại trước khi áp dụng mã."; }
+            }
             if(f.UserId.HasValue) {
                 f.Addresses=new AddressService().List(f.UserId.Value);
                 if(TempData["CheckoutSelectAddress"] is long) { var added=(long)TempData["CheckoutSelectAddress"]; var item=f.Addresses.SingleOrDefault(x=>x.Id==added && AddressService.Usable(x)); if(item!=null) SelectAddress(f,item); }
@@ -129,6 +142,30 @@ namespace webstie_BanSach.Controllers
                 string.Equals(f.Verification.VerifiedEmail, f.Email, StringComparison.OrdinalIgnoreCase))
                 ViewBag.CheckoutLoginRequired = RegisteredAccount(f.Email);
             return View(f);
+        }
+        private void VerifyCurrentQuote(CheckoutFlow f) {
+            var fresh=f.Quote.Lines.Any(x=>x.CartItemId.HasValue)
+                ? quotes.Cart(f.UserId.Value,f.Quote.Lines.Select(x=>x.CartItemId.Value).ToArray())
+                : quotes.BuyNow(f.Quote.Lines[0].BookId,f.Quote.Lines[0].Quantity);
+            if(fresh.Lines.Count!=f.Quote.Lines.Count || fresh.Lines.Any(x=>!f.Quote.Lines.Any(y=>y.BookId==x.BookId && y.CartItemId==x.CartItemId && y.Quantity==x.Quantity && y.UnitPrice==x.UnitPrice)))
+                throw new VoucherException("Sản phẩm hoặc giá đã thay đổi. Vui lòng mở lại thanh toán.");
+        }
+        [HttpPost,ValidateAntiForgeryToken]
+        public ActionResult Voucher(string token,string operation,string code) {
+            var f=Flow; if(f==null || !f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token,token)) { Response.SuppressFormsAuthenticationRedirect=true; return new HttpStatusCodeResult(401); }
+            if(operation=="remove") { f.VoucherCode=null;f.VoucherDiscount=0;return Json(new {success=true,code="",discount=0m,subtotal=f.Quote.Subtotal}); }
+            if(operation!="apply" && operation!="choices" && operation!="preview") return Error("Yêu cầu không hợp lệ.");
+            if(operation=="apply" && string.IsNullOrWhiteSpace(code)) return Error("Vui lòng nhập mã giảm giá.");
+            try {
+                VerifyCurrentQuote(f); var service=new VoucherService();
+                if(operation=="choices") return Json(new {success=true,subtotal=f.Quote.Subtotal,choices=service.List(f.UserId.Value,f.Quote.Subtotal)});
+                if(operation=="apply" && !RegistrationOtp.Consume("voucher-apply",f.UserId.Value.ToString(),Request.UserHostAddress ?? "",30)) return Error("Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.");
+                var selected=operation=="apply"?code:f.VoucherCode;
+                if(string.IsNullOrEmpty(selected)) return Json(new {success=true,code="",discount=0m,subtotal=f.Quote.Subtotal});
+                var result=service.Validate(f.UserId.Value,selected,f.Quote.Subtotal); f.VoucherCode=result.Code;f.VoucherDiscount=result.Discount;
+                return Json(new {success=true,code=result.Code,discount=result.Discount,subtotal=f.Quote.Subtotal});
+            } catch(VoucherException ex) { if(operation=="preview"){f.VoucherCode=null;f.VoucherDiscount=0;}return Error(ex.Message); }
+            catch(InvalidOperationException) { if(operation=="preview"){f.VoucherCode=null;f.VoucherDiscount=0;}return Error("Sản phẩm đã thay đổi. Vui lòng mở lại thanh toán."); }
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> CheckEmail(string token, string email, long version = 0) {
@@ -207,13 +244,14 @@ namespace webstie_BanSach.Controllers
             }
             if (!ModelState.IsValid) return View("Index", f);
             try {
-                f.OrderId = new CheckoutOrderService().Place(f.OrderCode, f.UserId, f.Quote, name, email, phone, joined, selectedAddressId, selectedAddressVersion, address, city);
-                try { using (var db = new DatabaseDataContext()) f.OrderCreatedAtUtc = db.Orders.Where(x => x.OrderId == f.OrderId.Value).Select(x => x.CreatedAtUtc).Single(); }
+                f.OrderId = new CheckoutOrderService().Place(f.OrderCode, f.UserId, f.Quote, name, email, phone, joined, selectedAddressId, selectedAddressVersion, address, city, f.VoucherCode, f.VoucherDiscount);
+                Session.Remove("cart-voucher");
+                try { using (var db = new DatabaseDataContext()) { var saved=db.Orders.Where(x=>x.OrderId==f.OrderId.Value).Select(x=>new{x.CreatedAtUtc,x.Subtotal,x.DiscountTotal,x.ShippingFee}).Single(); f.OrderCreatedAtUtc=saved.CreatedAtUtc; f.OrderSubtotal=saved.Subtotal;f.OrderDiscount=saved.DiscountTotal;f.OrderShipping=saved.ShippingFee;var savedCode=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId where r.OrderId==f.OrderId.Value select c.Code).SingleOrDefault();f.OrderVoucherCode=savedCode==null?null:(f.VoucherCode ?? savedCode); } }
                 catch (Exception) { TempData["EmailStatus"] = "Đơn hàng đã được tạo; chưa thể lấy thông tin để gửi email xác nhận."; return RedirectToAction("Success"); }
                 try {
                     await EmailService.SendOrderConfirmationAsync(new OrderEmailDetails { OrderCode = f.OrderCode, CreatedAtUtc = f.OrderCreatedAtUtc,
                         BuyerName = name, BuyerEmail = email, OrderStatus = "Chờ xác nhận", PaymentStatus = "Chưa thanh toán",
-                        PaymentMethod = "Thanh toán khi nhận hàng", Subtotal = f.Quote.Subtotal, ShippingFee = CheckoutOrderService.ShippingFee,
+                        PaymentMethod = "Thanh toán khi nhận hàng", Subtotal = f.OrderSubtotal, Discount=f.OrderDiscount, ShippingFee = f.OrderShipping, VoucherCode=f.OrderVoucherCode,
                         Lines = f.Quote.Lines.Select(x => new OrderEmailLine { Title = x.Title, Quantity = x.Quantity, UnitPrice = x.UnitPrice }).ToList() });
                     TempData["EmailStatus"] = "Email xác nhận đã được gửi.";
                 } catch (Exception) {
@@ -222,8 +260,10 @@ namespace webstie_BanSach.Controllers
                 }
                 return RedirectToAction("Success");
             } catch (InvalidOperationException e) {
+                if(e is VoucherException) { f.VoucherCode=null; f.VoucherDiscount=0; Session.Remove("cart-voucher"); }
                 if (f.UserId.HasValue && selectedAddressId.HasValue && e.Message.StartsWith("Địa chỉ đã thay đổi",StringComparison.Ordinal)) { f.SelectedAddressId=null; f.SelectedAddressVersion=null; f.Addresses=new AddressService().List(f.UserId.Value); }
                 if (e.Message.StartsWith("Giá sách đã thay đổi", StringComparison.Ordinal)) {
+                    f.VoucherCode=null; f.VoucherDiscount=0; Session.Remove("cart-voucher");
                     try {
                         f.Quote = f.UserId.HasValue && f.Quote.Lines.Any(x => x.CartItemId.HasValue)
                             ? quotes.Cart(f.UserId.Value, f.Quote.Lines.Select(x => x.CartItemId.Value).ToArray())

@@ -90,8 +90,9 @@
         text(document.getElementById('cart-selected-count'), count); text(document.getElementById('cart-subtotal'), money(cents)); text(document.getElementById('cart-total'), money(cents));
         document.getElementById('cart-checkout').disabled = count === 0;
         document.getElementById('cart-columns').hidden = rows.length === 0; document.getElementById('cart-empty').hidden = rows.length !== 0;
+        document.dispatchEvent(new CustomEvent('voucher:cart-change', { detail: { ids: rows.filter(function (row) { return row.querySelector('.cart-select').checked; }).map(function (row) { return row.dataset.id; }) } }));
     }
-    function setPending(value) { pending = value; if (value) snapshotEpoch++; if (page) page.classList.toggle('cart-pending', value); }
+    function setPending(value) { pending = value; if (value) snapshotEpoch++; if (page) page.classList.toggle('cart-pending', value); document.dispatchEvent(new CustomEvent('voucher:cart-pending', {detail:{pending:value}})); }
     function update(row, qty) {
         var input = row.querySelector('.cart-qty input'), previous = Number(row.dataset.quantity);
         if (pending) { input.value = previous; return; }
@@ -154,17 +155,34 @@
         if (event.target.id === 'cart-delete-selected') { var selected = Array.from(page.querySelectorAll('.cart-select:checked')).map(function (x) { return x.closest('.cart-line').dataset.id; }); confirmRemove(selected, 'Xóa ' + selected.length + ' sản phẩm đã chọn?'); }
     });
     if (page) {
+        var selectionKey = page.dataset.selectionKey;
+        try {
+            var storedSelection = sessionStorage.getItem(selectionKey);
+            if (storedSelection !== null) {
+                var savedIds = JSON.parse(storedSelection);
+                if (Array.isArray(savedIds)) {
+                    var selectable = Array.from(page.querySelectorAll('.cart-line')).filter(function (row) { return !row.querySelector('.cart-select').disabled; });
+                    var matches = selectable.some(function (row) { return savedIds.indexOf(row.dataset.id) !== -1; });
+                    if (!savedIds.length || matches) selectable.forEach(function (row) { row.querySelector('.cart-select').checked = savedIds.indexOf(row.dataset.id) !== -1; });
+                }
+            }
+        } catch (ignored) { /* Browser storage is optional. */ }
         page.addEventListener('change', function (event) {
             if (event.target.id === 'cart-select-all') page.querySelectorAll('.cart-select:not(:disabled)').forEach(function (c) { c.checked = event.target.checked; });
-            if (event.target.matches('.cart-select') || event.target.id === 'cart-select-all') totals();
+            if (event.target.matches('.cart-select') || event.target.id === 'cart-select-all') {
+                try { sessionStorage.setItem(selectionKey, JSON.stringify(Array.from(page.querySelectorAll('.cart-select:checked')).map(function (el) { return el.closest('.cart-line').dataset.id; }))); } catch (ignored) { }
+                totals();
+            }
             if (event.target.matches('.cart-qty input')) update(event.target.closest('.cart-line'), Number(event.target.value));
         });
         document.getElementById('cart-checkout').addEventListener('click', function () {
             if (pending) return;
             var ids = Array.from(page.querySelectorAll('.cart-select:checked')).map(function (x) { return x.closest('.cart-line').dataset.id; });
             if (!ids.length) return;
+            var voucherPanel = document.getElementById('voucher-panel');
+            var confirmedVoucher = voucherPanel ? (voucherPanel.dataset.confirmedCode || '') : '';
             setPending(true);
-            request(app.dataset.checkout, { ids: ids }).done(function (d) { location.assign(d.redirect); })
+            request(app.dataset.checkout, { ids: ids, confirmedVoucher: confirmedVoucher }).done(function (d) { location.assign(d.redirect); })
                 .fail(function (xhr) { error(xhr); refreshPage(); }).always(function () { setPending(false); });
         });
         totals();
