@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using System.Web.Mvc;
 using webstie_BanSach.Models;
 using webstie_BanSach.ViewModels;
+using webstie_BanSach.Services;
+using webstie_BanSach.Security;
 
 namespace webstie_BanSach.Controllers
 {
@@ -133,6 +135,8 @@ namespace webstie_BanSach.Controllers
             {
                 var book = db.Books.FirstOrDefault(b => b.BookId == id && b.Active && !b.IsDeleted);
                 if (book == null) return HttpNotFound();
+                var principal=User as CustomerPrincipal; long customerId;
+                if(principal!=null && principal.Identity.IsAuthenticated && principal.IsInRole("CUSTOMER") && long.TryParse(principal.Identity.Name,out customerId)) ViewBag.ReviewState=new ReviewService().GetState(db,customerId,id);
                 var authorIds = db.BookAuthors.Where(a => a.BookId == id).Select(a => a.AuthorId).ToList();
                 var authors = db.Authors.Where(a => authorIds.Contains(a.AuthorId) && !a.IsDeleted).Select(a => a.AuthorName).ToList();
                 var category = db.Categories.Where(c => c.CategoryId == book.CategoryId && !c.IsDeleted).Select(c => c.Name).FirstOrDefault();
@@ -165,7 +169,7 @@ namespace webstie_BanSach.Controllers
         [HttpGet]
         public ActionResult Reviews(long id, int? rating = null, string sort = "newest", int page = 1)
         {
-            if (!ModelState.IsValid || (rating.HasValue && (rating < 1 || rating > 5)) || (sort != "newest" && sort != "highest" && sort != "lowest")) return new HttpStatusCodeResult(400);
+            if (!ModelState.IsValid || (rating.HasValue && (rating < 1 || rating > 5)) || (sort != "newest" && sort != "oldest" && sort != "highest" && sort != "lowest")) return new HttpStatusCodeResult(400);
             using (var db = new DatabaseDataContext())
             {
                 if (!db.Books.Any(b => b.BookId == id && b.Active && !b.IsDeleted)) return HttpNotFound();
@@ -182,9 +186,11 @@ namespace webstie_BanSach.Controllers
             page = Math.Max(1, Math.Min(page, Math.Max(1, pages)));
             var ordered = sort == "highest" ? query.OrderByDescending(r => r.Rating).ThenByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.ReviewId)
                 : sort == "lowest" ? query.OrderBy(r => r.Rating).ThenByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.ReviewId)
+                : sort == "oldest" ? query.OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.ReviewId)
                 : query.OrderByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.ReviewId);
             var reviews = ordered.Skip((page - 1) * size).Take(size).Select(r => new ReviewItemViewModel {
-                ReviewerName = r.User.FullName, Rating = r.Rating, Title = r.Title, Comment = r.Comment, CreatedAtUtc = r.CreatedAtUtc }).ToList();
+                ReviewerName = r.User.FullName, Rating = r.Rating, Title = r.Title, Comment = r.Comment, CreatedAtUtc = r.CreatedAtUtc,
+                VerifiedPurchase=(from o in db.Orders join i in db.OrderItems on o.OrderId equals i.OrderId where o.UserId==r.UserId && o.StatusCode=="COMPLETED" && i.BookId==r.BookId select o.OrderId).Any() }).ToList();
             return new ReviewPageViewModel { BookId = id, Reviews = reviews, Rating = rating, Sort = sort, Page = page, TotalPages = pages, TotalCount = count };
         }
 

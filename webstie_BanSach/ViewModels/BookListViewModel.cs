@@ -46,6 +46,7 @@ namespace webstie_BanSach.ViewModels
 
     public class ReviewItemViewModel
     {
+        public bool VerifiedPurchase { get; set; }
         public string ReviewerName { get; set; }
         public byte Rating { get; set; }
         public string Title { get; set; }

@@ -137,6 +137,8 @@
     <Compile Include="Controllers\WishlistController.cs" />
     <Compile Include="Controllers\VoucherController.cs" />
     <Compile Include="Controllers\OrderHistoryController.cs" />
+    <Compile Include="Controllers\ReviewController.cs" />
+    <Compile Include="Services\ReviewService.cs" />
     <Compile Include="Services\OrderHistoryService.cs" />
     <Compile Include="Services\OrderDetailService.cs" />
     <Compile Include="Services\OrderCancellationService.cs" />
@@ -434,6 +436,9 @@
     <Content Include="Content\wishlist.css" />
     <Content Include="Content\voucher.css" />
     <Content Include="Content\account-orders.css" />
+    <Content Include="Content\book-review.css" />
+    <Content Include="Scripts\book-review.js" />
+    <Content Include="Views\Review\Write.cshtml" />
     <Content Include="Views\OrderHistory\Index.cshtml" />
     <Content Include="Views\OrderHistory\Details.cshtml" />
     <Content Include="Views\Shared\_CancelOrderModal.cshtml" />

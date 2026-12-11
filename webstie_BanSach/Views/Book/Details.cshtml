@@ -4,6 +4,7 @@
     var fallback = Url.Content("~/Content/Images/default-book.jpg");
     var image = string.IsNullOrWhiteSpace(b.CoverUrl) ? fallback : Url.Content(b.CoverUrl);
     var isNew = b.CreatedAtUtc <= DateTime.UtcNow && b.CreatedAtUtc >= DateTime.UtcNow.AddDays(-7);
+    var reviewState=ViewBag.ReviewState as webstie_BanSach.Services.ReviewWriteModel;
 }
 @section styles {
     <link rel="stylesheet" href="@Url.Content("~/Content/home-components.css")" />
@@ -29,7 +30,11 @@
         </div></div>
     </div></div>
     <section class="card border-0 shadow-sm book-panel mb-4"><div class="card-body"><h2 class="h5">Mô tả sản phẩm</h2><div class="detail-description is-collapsed" id="bookDescription">@(string.IsNullOrWhiteSpace(b.Description) ? "Chưa có mô tả." : b.Description)</div><button type="button" class="btn btn-link px-0 d-none" data-description-toggle aria-expanded="false" aria-controls="bookDescription">Xem thêm</button></div></section>
-    <section class="card border-0 shadow-sm book-panel mb-4" id="reviews"><div class="card-body"><h2 class="h5">Đánh giá sách</h2><div class="review-summary"><div><strong>@(b.RatingCount > 0 ? b.AverageRating.ToString("0.0") : "—")</strong> / 5<br /><span class="text-muted">@b.RatingCount đánh giá</span></div><div class="review-bars">@for (var star = 5; star >= 1; star--) { var pct = b.RatingCount == 0 ? 0 : (int)Math.Round(Model.RatingCounts[star] * 100.0 / b.RatingCount); <div class="review-bar"><span>@star <i class="bi bi-star-fill" aria-hidden="true"></i></span><span class="review-bar__track"><span style="width:@(pct)%"></span></span><span>@Model.RatingCounts[star] (@pct%)</span></div> }</div></div><div id="review-content" aria-live="polite">@Html.Partial("_Reviews", Model.ReviewPage)</div></div></section>
+    <section class="card border-0 shadow-sm book-panel mb-4" id="reviews"><div class="card-body"><h2 class="h5">Đánh giá sách</h2>
+    @if(TempData["ReviewNotice"]!=null){<p role="status" class="alert alert-success">@TempData["ReviewNotice"]</p>}
+    @if(User==null || !User.Identity.IsAuthenticated){<p>Vui lòng đăng nhập để viết đánh giá. <a href="@Url.Action("Login","Account",new{returnUrl=Url.Action("Details","Book",new{id=b.BookId})})">Đăng nhập</a></p>}
+    else if(reviewState!=null){if(reviewState.Existing){<p>@(reviewState.Hidden?"Đánh giá của bạn hiện không hiển thị.":"Bạn đã đánh giá sách này.") <a href="@Url.Action("Write","Review",new{id=b.BookId})">Xem đánh giá của bạn</a></p>}else if(reviewState.Eligible){<a class="btn btn-primary mb-3" href="@Url.Action("Write","Review",new{id=b.BookId})">Viết đánh giá</a>}else{<p>@(reviewState.Ordered?"Bạn có thể đánh giá sau khi có đơn chứa sách này hoàn thành.":"Chỉ khách đã mua và nhận sách mới có thể đánh giá.")</p>}}
+    <div class="review-summary"><div><strong>@(b.RatingCount > 0 ? b.AverageRating.ToString("0.0") : "—")</strong> / 5<br /><span class="text-muted">@b.RatingCount đánh giá</span></div><div class="review-bars">@for (var star = 5; star >= 1; star--) { var pct = b.RatingCount == 0 ? 0 : (int)Math.Round(Model.RatingCounts[star] * 100.0 / b.RatingCount); <div class="review-bar"><span>@star <i class="bi bi-star-fill" aria-hidden="true"></i></span><span class="review-bar__track"><span style="width:@(pct)%"></span></span><span>@Model.RatingCounts[star] (@pct%)</span></div> }</div></div><div id="review-content" aria-live="polite">@Html.Partial("_Reviews", Model.ReviewPage)</div></div></section>
     @if (Model.RelatedBooks.Count > 0) { <section class="detail-recommendations mb-5"><h2 class="h4">Sách liên quan</h2>@Html.Partial("_BookSuggestions", Model.RelatedBooks)</section> }
     @if (Model.BoughtTogether.Count > 0) { <section class="detail-recommendations mb-5"><h2 class="h4">Thường được mua cùng</h2>@Html.Partial("_BookSuggestions", Model.BoughtTogether)</section> }
     <section class="detail-recommendations mb-5 d-none" id="recent-section"><div class="d-flex justify-content-between align-items-center"><h2 class="h4">Sách bạn đã xem gần đây</h2><button type="button" class="btn btn-link" data-clear-recent>Xóa lịch sử</button></div><div id="recent-content"></div></section>

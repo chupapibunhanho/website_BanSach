@@ -6,7 +6,7 @@ using webstie_BanSach.Models;
 namespace webstie_BanSach.Services {
     public sealed class OrderDetailItem {
         public long BookId {get;set;} public string Title {get;set;} public string CoverUrl {get;set;} public int Quantity {get;set;} public decimal UnitPrice {get;set;}
-        public decimal CurrentPrice {get;set;} public int Stock {get;set;} public int InCart {get;set;} public bool Available {get;set;}
+        public decimal CurrentPrice {get;set;} public int Stock {get;set;} public int InCart {get;set;} public bool Available {get;set;} public bool Reviewed {get;set;}
         public string ReorderReason {get;set;}
     }
     public sealed class OrderDetailModel {
@@ -33,8 +33,9 @@ namespace webstie_BanSach.Services {
                           where o.UserId==userId && o.OrderId==id orderby i.OrderItemId
                           select new {i.BookId,i.Quantity,i.UnitPrice,Title=b==null?null:b.Title,Cover=b==null?null:b.CoverUrl,Price=b==null?0m:b.Price,Stock=b==null?0:b.Stock,Available=b!=null && b.Active && !b.IsDeleted}).ToList();
                 var cart=(from c in db.ShoppingCarts join i in db.CartItems on c.CartId equals i.CartId where c.UserId==userId select new {i.BookId,i.Quantity}).ToDictionary(x=>x.BookId,x=>x.Quantity);
+                var bookIds=rows.Select(x=>x.BookId).Distinct().ToArray();var reviewed=bookIds.Length==0?new long[0]:db.BookReviews.Where(r=>r.UserId==userId && bookIds.Contains(r.BookId)).Select(r=>r.BookId).Distinct().ToArray();var reviewSet=new HashSet<long>(reviewed);
                 var totals=rows.GroupBy(x=>x.BookId).ToDictionary(g=>g.Key,g=>g.Sum(x=>(long)x.Quantity));
-                order.Items=rows.Select(r=> { int inCart; cart.TryGetValue(r.BookId,out inCart); var needed=totals[r.BookId]; return new OrderDetailItem {BookId=r.BookId,Title=r.Title,CoverUrl=r.Cover,Quantity=r.Quantity,UnitPrice=r.UnitPrice,CurrentPrice=r.Price,Stock=r.Stock,InCart=inCart,Available=r.Available,
+                order.Items=rows.Select(r=> { int inCart; cart.TryGetValue(r.BookId,out inCart); var needed=totals[r.BookId]; return new OrderDetailItem {BookId=r.BookId,Title=r.Title,CoverUrl=r.Cover,Quantity=r.Quantity,UnitPrice=r.UnitPrice,CurrentPrice=r.Price,Stock=r.Stock,InCart=inCart,Available=r.Available,Reviewed=reviewSet.Contains(r.BookId),
                     ReorderReason=!r.Available?"Sách không còn kinh doanh":r.Stock<=0?"Sách đã hết hàng":needed+inCart>r.Stock || needed+inCart>CartService.MaxQuantity?"Số lượng mua lại cùng giỏ hiện tại vượt tồn kho hoặc giới hạn":null}; }).ToList();
                 return order;
             }

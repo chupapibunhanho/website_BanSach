@@ -5,7 +5,7 @@ using webstie_BanSach.Models;
 
 namespace webstie_BanSach.Services
 {
-    public sealed class OrderHistoryItem { public long OrderId { get; set; } public string Title { get; set; } public string CoverUrl { get; set; } public int Quantity { get; set; } public decimal UnitPrice { get; set; } }
+    public sealed class OrderHistoryItem { public long OrderId { get; set; } public long BookId {get;set;} public bool BookAvailable {get;set;} public bool Reviewed {get;set;} public string Title { get; set; } public string CoverUrl { get; set; } public int Quantity { get; set; } public decimal UnitPrice { get; set; } }
     public sealed class OrderHistoryCard {
         public long OrderId { get; set; } public string OrderCode { get; set; } public string StatusCode { get; set; } public string PaymentStatusCode { get; set; }
         public string PaymentName { get; set; } public string PaymentCode { get; set; } public bool HasPayment {get;set;} public DateTime CreatedAtUtc { get; set; } public decimal Subtotal { get; set; } public decimal Discount { get; set; } public decimal Shipping { get; set; } public decimal? GrandTotal { get; set; }
@@ -50,7 +50,8 @@ namespace webstie_BanSach.Services
                 var orders=(from o in ordered.Skip((result.Page-1)*6).Take(6) join p in db.PaymentMethods on o.PaymentMethodId equals (int?)p.MethodId into payments from p in payments.DefaultIfEmpty()
                     select new OrderHistoryCard { OrderId=o.OrderId,OrderCode=o.OrderCode,StatusCode=o.StatusCode,PaymentStatusCode=o.PaymentStatusCode,PaymentName=p==null?null:p.MethodName,PaymentCode=p==null?null:p.MethodCode,HasPayment=db.Payments.Any(payment=>payment.OrderId==o.OrderId && (payment.StatusCode!="FAILED" || payment.PaidAtUtc!=null)),CreatedAtUtc=o.CreatedAtUtc,Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,GrandTotal=o.GrandTotal }).ToList();
                 var ids=orders.Select(o=>o.OrderId).ToArray();
-                var items=ids.Length==0 ? new List<OrderHistoryItem>() : (from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty() where o.UserId==userId && ids.Contains(i.OrderId) orderby i.OrderItemId select new OrderHistoryItem {OrderId=i.OrderId,Title=b==null?null:b.Title,CoverUrl=b==null?null:b.CoverUrl,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList();
+                var items=ids.Length==0 ? new List<OrderHistoryItem>() : (from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty() where o.UserId==userId && ids.Contains(i.OrderId) orderby i.OrderItemId select new OrderHistoryItem {OrderId=i.OrderId,BookId=i.BookId,BookAvailable=b!=null && b.Active && !b.IsDeleted,Title=b==null?null:b.Title,CoverUrl=b==null?null:b.CoverUrl,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList();
+                var bookIds=items.Select(i=>i.BookId).Distinct().ToArray();var reviewed=bookIds.Length==0?new long[0]:db.BookReviews.Where(r=>r.UserId==userId && bookIds.Contains(r.BookId)).Select(r=>r.BookId).Distinct().ToArray();var reviewSet=new HashSet<long>(reviewed);foreach(var item in items)item.Reviewed=reviewSet.Contains(item.BookId);
                 var byOrder=items.ToLookup(i=>i.OrderId); foreach(var order in orders) order.Items=byOrder[order.OrderId].ToList(); result.Orders=orders;
             }
             return result;
