@@ -524,6 +524,7 @@ namespace webstie_BanSach.Controllers
                 || relative.Equals("/Account/AddressList", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Wishlist", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Wishlist/Index", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Voucher", StringComparison.OrdinalIgnoreCase) || relative.Equals("/Voucher/Index", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals("/OrderHistory", StringComparison.OrdinalIgnoreCase) || relative.Equals("/OrderHistory/Index", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals("/Account/ChangePassword", StringComparison.OrdinalIgnoreCase);
         }
 
