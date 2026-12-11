@@ -10,4 +10,4 @@ if(!String.IsNullOrEmpty(Model.OrderVoucherCode)) { <p>Mã giảm giá: @Model.O
 <p>Giảm giá: @Model.OrderDiscount.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p><p>Phí vận chuyển: @Model.OrderShipping.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
 <p>Tổng thanh toán: @((Model.OrderSubtotal-Model.OrderDiscount+Model.OrderShipping).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p> }
 else { <p>Không thể tải chi tiết số tiền đã lưu. Vui lòng kiểm tra lại đơn hàng sau.</p> }
-<p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a> @if(Model.UserId.HasValue) { <a class="btn btn-outline-primary" href="@Url.Action("Index", "OrderHistory")">Đơn hàng của tôi</a> }</div>
+<p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a> @if(Model.UserId.HasValue && Model.OrderId.HasValue) { <a class="btn btn-outline-primary" href="@Url.Action("Details", "OrderHistory", new {id=Model.OrderId.Value})">Xem đơn hàng</a> }</div>

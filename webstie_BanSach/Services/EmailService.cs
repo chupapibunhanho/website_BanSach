@@ -116,5 +116,16 @@ namespace webstie_BanSach.Services
             html.Append("<p style='white-space:pre-line'>").Append(HttpUtility.HtmlEncode(summary)).Append("</p>");
             return SendAsync(order.BuyerEmail, "Xác nhận đơn hàng - Nhà Sách Online", plain.ToString(), Html("Xác nhận đơn hàng", order.BuyerName, html.ToString()));
         }
+        public static Task SendOrderCancellationAsync(OrderEmailDetails order) {
+            if(order==null || order.Lines==null || order.Lines.Count==0) throw new ArgumentException("Order details are required.");
+            var vi=CultureInfo.GetCultureInfo("vi-VN"); var plain=new StringBuilder();
+            plain.AppendLine("Đơn hàng "+order.OrderCode+" đã được hủy.");
+            foreach(var line in order.Lines) plain.AppendLine(line.Title+" × "+line.Quantity+" — "+line.UnitPrice.ToString("#,##0.##",vi)+" ₫");
+            plain.AppendLine("Tổng đơn: "+(order.Subtotal-order.Discount+order.ShippingFee).ToString("#,##0.##",vi)+" ₫");
+            plain.AppendLine("Phương thức: "+order.PaymentMethod+" · "+order.PaymentStatus);
+            plain.AppendLine("Voucher đã sử dụng không được hoàn lại khi hủy đơn.");
+            var text=plain.ToString();
+            return SendAsync(order.BuyerEmail,"Đơn hàng của bạn đã được hủy – Nhà Sách Online",text,Html("Đơn hàng đã được hủy",order.BuyerName,"<p style='white-space:pre-line'>"+HttpUtility.HtmlEncode(text)+"</p>"));
+        }
     }
 }
