@@ -433,15 +433,20 @@ namespace webstie_BanSach.Controllers
         public ActionResult SetDefaultAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
             try { new AddressService().SetDefault(long.Parse(User.Identity.Name),id); TempData["AddressNotice"]="Đã đặt địa chỉ mặc định."; }
-            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TempData["AddressError"]="Không thể đặt địa chỉ mặc định hoặc địa chỉ không còn tồn tại."; }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TraceAddressFailure("set-default",ex); TempData["AddressError"]="Không thể đặt địa chỉ mặc định hoặc địa chỉ không còn tồn tại."; }
             return RedirectToAction("AddressList");
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult DeleteAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
             try { new AddressService().Delete(long.Parse(User.Identity.Name),id); TempData["AddressNotice"]="Xóa địa chỉ thành công."; }
-            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TempData["AddressError"]="Không thể xóa địa chỉ hoặc địa chỉ không còn tồn tại."; }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TraceAddressFailure("delete",ex); TempData["AddressError"]="Không thể xóa địa chỉ hoặc địa chỉ không còn tồn tại."; }
             return RedirectToAction("AddressList");
+        }
+
+        private static void TraceAddressFailure(string operation, Exception ex) {
+            var sql=ex as System.Data.SqlClient.SqlException;
+            System.Diagnostics.Trace.TraceWarning("Address operation {0} failed; type={1}; sqlNumber={2}.",operation,ex.GetType().Name,sql == null ? "none" : sql.Number.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private void ChangePasswordClock(ChangePasswordService service, long id) {
