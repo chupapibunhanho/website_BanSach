@@ -60,7 +60,7 @@
     var orderId = parseInt($('#txtOrderId').val(),10) || 0;
     function esc(t){ return $('<div/>').text(t==null?'':t).html(); }
     function fmtMoney(v){ return Number(v||0).toLocaleString('vi-VN') + ' ₫'; }
-    function badge(s){ s = String(s == null ? '' : s).toUpperCase(); if(!s) return '<span class="text-muted">-</span>'; if(s.indexOf('COMPLETED')>=0||s.indexOf('PAID')>=0||s.indexOf('DELIVER')>=0) return '<span class="badge text-bg-success">'+esc(s)+'</span>'; if(s.indexOf('CANCEL')>=0||s.indexOf('FAIL')>=0) return '<span class="badge text-bg-danger">'+esc(s)+'</span>'; if(s.indexOf('SHIP')>=0||s.indexOf('CONFIRM')>=0) return '<span class="badge text-bg-primary">'+esc(s)+'</span>'; if(s.indexOf('PEND')>=0||s.indexOf('UNPAID')>=0||s.indexOf('REFUND')>=0) return '<span class="badge text-bg-warning">'+esc(s)+'</span>'; return '<span class="badge text-bg-secondary">'+esc(s)+'</span>'; }
+    function badge(s){ s = String(s == null ? '' : s).toUpperCase(); if(!s) return '<span class="text-muted">-</span>'; if(s.indexOf('COMPLETED')>=0||s==='PAID'||s.indexOf('DELIVER')>=0) return '<span class="badge text-bg-success">'+esc(s)+'</span>'; if(s.indexOf('CANCEL')>=0||s.indexOf('FAIL')>=0) return '<span class="badge text-bg-danger">'+esc(s)+'</span>'; if(s.indexOf('SHIP')>=0||s.indexOf('CONFIRM')>=0) return '<span class="badge text-bg-primary">'+esc(s)+'</span>'; if(s.indexOf('PEND')>=0||s.indexOf('UNPAID')>=0||s.indexOf('REFUND')>=0) return '<span class="badge text-bg-warning">'+esc(s)+'</span>'; return '<span class="badge text-bg-secondary">'+esc(s)+'</span>'; }
     function setField(name, val, isBadge){ var $el=$('[data-f="'+name+'"]'); if(!$el.length) return; if(isBadge) $el.html(badge(val)); else $el.text(val==null||val===''?'-':val); }
 
     if(!orderId){ showToast('Thiếu ID đơn hàng','error'); return; }
@@ -69,6 +69,10 @@
         console.log('[OrderMgmt] GetOrderInfo response:', res);
         if(!res||res.ErrCode!==1||!res.Data){ showToast((res&&res.ErrDesc?res.ErrDesc:'Không thể tải đơn hàng')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''),'error'); return; }
         var d=res.Data;
+        if (!d.InventoryRecorded || ['COMPLETED','RETURNED','CANCELLED'].includes(String(d.StatusCode).toUpperCase())) {
+            $('#btnEdit').hide();
+            if (!d.InventoryRecorded) $('#btnEdit').before($('<span class="text-muted me-2">').text('Đơn cũ chưa có nhật ký trừ kho'));
+        }
         setField('OrderCode', d.OrderCode); setField('CreatedAtUtc', d.CreatedAtUtc); setField('StatusCode', d.StatusCode, true); setField('PaymentStatusCode', d.PaymentStatusCode, true);
         setField('PaymentMethodName', d.PaymentMethodName); setField('CompletedAtUtc', d.CompletedAtUtc); setField('BuyerName', d.BuyerName); setField('BuyerEmail', d.BuyerEmail);
         setField('BuyerPhone', d.BuyerPhone); setField('ShipAddress', d.ShipAddress); setField('CarrierName', d.CarrierName); setField('TrackingNumber', d.TrackingNumber); setField('ShipmentStatusCode', d.ShipmentStatusCode, true);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Transactions;
 using webstie_BanSach.Models;
@@ -16,7 +16,9 @@ namespace webstie_BanSach.Services
                 new TransactionOptions { IsolationLevel = IsolationLevel.Serializable, Timeout = TimeSpan.FromSeconds(30) }))
             using (var db = new DatabaseDataContext())
             {
-                var existing = db.Orders.SingleOrDefault(x => x.OrderCode == orderCode);
+                db.Connection.Open();
+                OrderLedger.RequireApplicationLedger(db);
+                var existing = db.ExecuteQuery<Order>("SELECT * FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderCode={0}", orderCode).SingleOrDefault();
                 if (existing != null) {
                     if (existing.UserId != userId) throw new InvalidOperationException("Phiên đặt hàng không hợp lệ.");
                     tx.Complete(); return existing.OrderId;
@@ -32,17 +34,19 @@ namespace webstie_BanSach.Services
                 }
                 else if (db.ExecuteQuery<long>("SELECT TOP (1) u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) WHERE u.Email={0}", email).Any())
                     throw new InvalidOperationException("Email này đã được đăng ký, vui lòng đăng nhập.");
-                var bookIds = quote.Lines.Select(x => x.BookId).Distinct().OrderBy(x => x).ToArray();
-                var books = db.Books.Where(b => bookIds.Contains(b.BookId)).ToList();
-                if (books.Count != bookIds.Length) throw new InvalidOperationException("Một số sách không còn tồn tại.");
-                foreach (var line in quote.Lines.OrderBy(x => x.BookId))
+                if (quote == null || quote.Lines == null || !quote.Lines.Any() || quote.Lines.Any(l => l.Quantity <= 0))
+                    throw new InvalidOperationException("Giỏ hàng không hợp lệ.");
+                var idsToLock = quote.Lines.Select(l => l.BookId).Distinct().OrderBy(id => id).ToArray();
+                var parameters = string.Join(",", idsToLock.Select((id,i) => "{" + i + "}"));
+                var books = db.ExecuteQuery<Book>(@"SELECT * FROM dbo.Books WITH (UPDLOCK,HOLDLOCK)
+                    WHERE BookId IN (" + parameters + ") ORDER BY BookId",idsToLock.Cast<object>().ToArray())
+                    .ToDictionary(b => b.BookId);
+                foreach (var line in quote.Lines)
                 {
-                    var lockedBook = db.ExecuteQuery<long>("SELECT BookId FROM dbo.Books WITH (UPDLOCK,HOLDLOCK) WHERE BookId={0}", line.BookId).ToList();
-                    var b = books.Single(x => x.BookId == line.BookId);
-                    db.Refresh(System.Data.Linq.RefreshMode.OverwriteCurrentValues, b);
-                    if (lockedBook.Count != 1 || !b.Active || b.IsDeleted || b.Stock < line.Quantity)
+                    Book book;
+                    if (!books.TryGetValue(line.BookId,out book) || !book.Active || book.IsDeleted || book.Stock < line.Quantity)
                         throw new InvalidOperationException("Sách không còn bán hoặc không đủ tồn kho: " + line.Title);
-                    if (b.Price != line.UnitPrice) throw new InvalidOperationException("Giá sách đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.");
+                    if (book.Price != line.UnitPrice) throw new InvalidOperationException("Giá sách đã thay đổi. Vui lòng kiểm tra lại.");
                 }
                 VoucherQuote voucher=null;
                 if(!string.IsNullOrEmpty(voucherCode)) {
@@ -50,7 +54,7 @@ namespace webstie_BanSach.Services
                     voucher=new VoucherService().Validate(db,userId.Value,voucherCode,quote.Subtotal,true);
                     if(!expectedDiscount.HasValue || expectedDiscount.Value!=voucher.Discount) throw new VoucherException("Mức giảm giá đã thay đổi. Vui lòng áp dụng lại mã và xác nhận.");
                 }
-                var method = db.PaymentMethods.SingleOrDefault(x => x.MethodCode == "COD");
+                var method = db.ExecuteQuery<PaymentMethod>("SELECT * FROM dbo.PaymentMethods WHERE MethodCode='COD' AND IsActive=1").SingleOrDefault();
                 if (method == null) throw new InvalidOperationException("Phương thức COD chưa khả dụng.");
                 var order = new Order { OrderCode = orderCode, UserId = userId, BuyerName = name, BuyerEmail = email,
                     BuyerPhone = phone, ShipAddress = address, StatusCode = "PENDING", PaymentStatusCode = "UNPAID",
@@ -58,10 +62,14 @@ namespace webstie_BanSach.Services
                 db.Orders.InsertOnSubmit(order); db.SubmitChanges();
                 foreach (var line in quote.Lines)
                     db.OrderItems.InsertOnSubmit(new OrderItem { OrderId = order.OrderId, BookId = line.BookId, Quantity = line.Quantity, UnitPrice = line.UnitPrice });
-                db.SubmitChanges(); // TR_OrderItems_CheckStock checks and deducts stock.
+                db.SubmitChanges();
+                OrderLedger.Debit(db,order.OrderId);
                 if(voucher!=null) {
                     db.CouponRedemptions.InsertOnSubmit(new CouponRedemption {CouponId=voucher.CouponId,OrderId=order.OrderId,UserId=userId.Value,AmountApplied=voucher.Discount,RedeemedAtUtc=DateTime.UtcNow});
-                    db.SubmitChanges(); // Trigger increments UsedCount in this transaction.
+                    db.SubmitChanges();
+                    if (db.ExecuteCommand(@"UPDATE dbo.Coupons SET UsedCount=UsedCount+1 WHERE CouponId={0}
+                        AND IsActive=1 AND (MaxUses IS NULL OR UsedCount<MaxUses)", voucher.CouponId) != 1)
+                        throw new VoucherException("Mã đã hết lượt hoặc bị khóa.");
                 }
                 if (userId.HasValue && quote.Lines.Any(x => x.CartItemId.HasValue))
                 {

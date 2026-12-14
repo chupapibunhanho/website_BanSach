@@ -11,7 +11,9 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult AuthorList() { return View(); }
         public ActionResult AddAuthor() { return View(); }
-        public ActionResult UpdateAuthor(int? id) { ViewBag.AuthorId = id; return View(); }
+        public ActionResult UpdateAuthor(int? id) {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("AuthorList");
+            ViewBag.AuthorId = id; return View(); }
 
         [HttpPost]
         public JsonResult GetAuthorList(string keyword, string status, int page = 1, string sortBy = "UpdatedAtUtc", string sortDir = "desc")

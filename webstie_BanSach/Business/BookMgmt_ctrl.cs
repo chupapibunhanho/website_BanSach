@@ -47,6 +47,7 @@ namespace webstie_BanSach.Business
 
         public class BookDetailDto
         {
+            public decimal? CoverPrice { get; set; }
             public long BookId { get; set; }
             public string ISBN13 { get; set; }
             public string Title { get; set; }
@@ -182,14 +183,15 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách sách: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách sách. Vui lòng tải lại và thử lại.";
                 result.Data = new BookPagedResult { Items = new List<BookListItemDto>(), CurrentPage = 1, TotalPages = 1, TotalRecords = 0 };
             }
             return result;
         }
 
-        public FunctResult<BookDropdownDataDto> GetDropdownData()
+        public FunctResult<BookDropdownDataDto> GetDropdownData(bool includeAuthors = true)
         {
             var result = new FunctResult<BookDropdownDataDto>();
             try
@@ -202,7 +204,7 @@ namespace webstie_BanSach.Business
                             .Select(c => new OptionItemDto { Id = c.CategoryId, Name = c.Name }).ToList(),
                         Publishers = db.Publishers.Where(p => !p.IsDeleted).OrderBy(p => p.PublisherName)
                             .Select(p => new OptionItemDto { Id = p.PublisherId, Name = p.PublisherName }).ToList(),
-                        Authors = db.Authors.Where(a => !a.IsDeleted).OrderBy(a => a.AuthorName)
+                        Authors = !includeAuthors ? new List<OptionItemDto>() : db.Authors.Where(a => !a.IsDeleted).OrderBy(a => a.AuthorName)
                             .Select(a => new OptionItemDto { Id = a.AuthorId, Name = a.AuthorName }).ToList()
                     };
                     result.ErrCode = (int)EnumErrCode.Success;
@@ -211,8 +213,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy dữ liệu dropdown: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy dữ liệu dropdown. Vui lòng tải lại và thử lại.";
             }
             return result;
         }
@@ -243,6 +246,7 @@ namespace webstie_BanSach.Business
                         CategoryId = book.CategoryId,
                         PublisherId = book.PublisherId,
                         Price = book.Price,
+                        CoverPrice = book.CoverPrice,
                         Stock = book.Stock,
                         CoverUrl = book.CoverUrl,
                         Description = book.Description,
@@ -254,13 +258,14 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin sách: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin sách. Vui lòng tải lại và thử lại.";
             }
             return result;
         }
 
-        public FunctResult<object> Create(string isbn13, string title, decimal? price, int? categoryId, int? publisherId, int? stock, string coverUrl, string description, bool active, List<int> authorIds)
+        public FunctResult<object> Create(string isbn13, string title, decimal? price, int? categoryId, int? publisherId, int? stock, string coverUrl, string description, bool active, List<int> authorIds, decimal? coverPrice)
         {
             var result = new FunctResult<object>();
             try
@@ -269,6 +274,13 @@ namespace webstie_BanSach.Business
                 title = (title ?? "").Trim();
                 coverUrl = (coverUrl ?? "").Trim();
                 description = (description ?? "").Trim();
+                if (!coverPrice.HasValue || coverPrice < price || price < 0 || stock < 0 ||
+                    isbn13.Length != 13 || isbn13.Any(c => c < '0' || c > '9'))
+                {
+                    result.ErrCode = (int)EnumErrCode.InvalidInput;
+                    result.ErrDesc = "ISBN phải có 13 chữ số, tồn kho và giá không âm, giá bán không vượt giá bìa.";
+                    return result;
+                }
 
                 if (string.IsNullOrWhiteSpace(isbn13) || string.IsNullOrWhiteSpace(title) || !price.HasValue)
                 {
@@ -285,6 +297,12 @@ namespace webstie_BanSach.Business
 
                 using (var db = new DatabaseDataContext())
                 {
+                    if (!ValidReferences(db, categoryId, publisherId))
+                    {
+                        result.ErrCode = (int)EnumErrCode.InvalidInput;
+                        result.ErrDesc = "Danh mục hoặc nhà xuất bản không còn hoạt động.";
+                        return result;
+                    }
                     if (db.Books.Any(b => b.ISBN13 == isbn13 && !b.IsDeleted))
                     {
                         result.ErrCode = (int)EnumErrCode.Existent;
@@ -300,6 +318,7 @@ namespace webstie_BanSach.Business
                         CategoryId = categoryId,
                         PublisherId = publisherId,
                         Price = price.Value,
+                        CoverPrice = coverPrice,
                         Stock = stock ?? 0,
                         CoverUrl = string.IsNullOrWhiteSpace(coverUrl) ? null : coverUrl,
                         Description = string.IsNullOrWhiteSpace(description) ? null : description,
@@ -325,10 +344,17 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi thêm sách: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi thêm sách. Vui lòng tải lại và thử lại.";
             }
             return result;
+        }
+
+        private static bool ValidReferences(DatabaseDataContext db, int? category, int? publisher)
+        {
+            return (!category.HasValue || db.Categories.Any(c => c.CategoryId == category && !c.IsDeleted))
+                && (!publisher.HasValue || db.Publishers.Any(p => p.PublisherId == publisher && !p.IsDeleted));
         }
 
         private static void AddAuthors(DatabaseDataContext db, long bookId, List<int> ids)
@@ -336,10 +362,12 @@ namespace webstie_BanSach.Business
             if (ids.Count == 0) return;
             var activeIds = db.Authors.Where(a => !a.IsDeleted && ids.Contains(a.AuthorId))
                 .Select(a => a.AuthorId).ToList();
+            if (activeIds.Count != ids.Distinct().Count())
+                throw new InvalidOperationException("Tác giả không tồn tại hoặc đã bị ẩn.");
             foreach (var id in activeIds)
                 db.BookAuthors.InsertOnSubmit(new BookAuthor { BookId = bookId, AuthorId = id });
         }
-        public FunctResult<object> Update(long bookId, string isbn13, string title, decimal? price, int? categoryId, int? publisherId, int? stock, string coverUrl, string description, bool active, bool isDeleted, List<int> authorIds)
+        public FunctResult<object> Update(long bookId, string isbn13, string title, decimal? price, int? categoryId, int? publisherId, int? stock, string coverUrl, string description, bool active, bool isDeleted, List<int> authorIds, decimal? coverPrice, int? originalStock)
         {
             var result = new FunctResult<object>();
             try
@@ -348,6 +376,13 @@ namespace webstie_BanSach.Business
                 title = (title ?? "").Trim();
                 coverUrl = (coverUrl ?? "").Trim();
                 description = (description ?? "").Trim();
+                if (!coverPrice.HasValue || coverPrice < price || price < 0 || stock < 0 ||
+                    isbn13.Length != 13 || isbn13.Any(c => c < '0' || c > '9'))
+                {
+                    result.ErrCode = (int)EnumErrCode.InvalidInput;
+                    result.ErrDesc = "ISBN phải có 13 chữ số, tồn kho và giá không âm, giá bán không vượt giá bìa.";
+                    return result;
+                }
 
                 if (bookId <= 0 || string.IsNullOrWhiteSpace(isbn13) || string.IsNullOrWhiteSpace(title) || !price.HasValue)
                 {
@@ -366,6 +401,12 @@ namespace webstie_BanSach.Business
                         return result;
                     }
 
+                    if (!ValidReferences(db, categoryId, publisherId))
+                    {
+                        result.ErrCode = (int)EnumErrCode.InvalidInput;
+                        result.ErrDesc = "Danh mục hoặc nhà xuất bản không còn hoạt động.";
+                        return result;
+                    }
                     bool dupIsbn = db.Books.Any(b => b.BookId != bookId && b.ISBN13 == isbn13 && !b.IsDeleted);
                     if (dupIsbn)
                     {
@@ -379,7 +420,14 @@ namespace webstie_BanSach.Business
                     book.CategoryId = categoryId;
                     book.PublisherId = publisherId;
                     book.Price = price.Value;
-                    book.Stock = stock ?? 0;
+                    if (!originalStock.HasValue || originalStock.Value != book.Stock || !stock.HasValue)
+                    {
+                        result.ErrCode = (int)EnumErrCode.InvalidInput;
+                        result.ErrDesc = "Tồn kho đã thay đổi hoặc thiếu dữ liệu. Tải lại sách trước khi lưu.";
+                        return result;
+                    }
+                    book.Stock = stock.Value;
+                    book.CoverPrice = coverPrice;
                     book.CoverUrl = string.IsNullOrWhiteSpace(coverUrl) ? null : coverUrl;
                     book.Description = string.IsNullOrWhiteSpace(description) ? null : description;
                     book.Active = active;
@@ -400,8 +448,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi cập nhật sách: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi cập nhật sách. Vui lòng tải lại và thử lại.";
             }
             return result;
         }
@@ -440,8 +489,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("BookMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi xóa sách: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi xóa sách. Vui lòng tải lại và thử lại.";
                 result.Data = false;
             }
             return result;

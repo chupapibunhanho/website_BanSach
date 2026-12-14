@@ -126,8 +126,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("CategoryMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách danh mục: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách danh mục. Vui lòng tải lại và thử lại.";
                 result.Data = new CategoryPagedResult
                 {
                     Items = new List<CategoryListItemDto>(),
@@ -169,11 +170,29 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("CategoryMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin danh mục: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin danh mục. Vui lòng tải lại và thử lại.";
             }
 
             return result;
+        }
+
+        private static bool ValidParent(DatabaseDataContext db, int categoryId, int? parentId)
+        {
+            if (!parentId.HasValue) return true;
+            const string query = @";WITH Ancestors AS (
+                SELECT CategoryId,ParentId,CAST('/'+CAST(CategoryId AS varchar(12))+'/' AS varchar(max)) AS visited
+                FROM dbo.Categories WITH (HOLDLOCK)
+                WHERE CategoryId={0} AND CategoryId<>{1} AND IsDeleted=0
+                UNION ALL
+                SELECT c.CategoryId,c.ParentId,CAST(a.visited+CAST(c.CategoryId AS varchar(12))+'/' AS varchar(max))
+                FROM dbo.Categories c WITH (HOLDLOCK) JOIN Ancestors a ON c.CategoryId=a.ParentId
+                WHERE c.CategoryId<>{1} AND c.IsDeleted=0
+                  AND CHARINDEX('/'+CAST(c.CategoryId AS varchar(12))+'/',a.visited)=0
+            )
+            SELECT COUNT(*) FROM Ancestors WHERE ParentId IS NULL OPTION (MAXRECURSION 0)";
+            return db.ExecuteQuery<int>(query,parentId.Value,categoryId).Single() == 1;
         }
 
         public FunctResult<CategoryDetailDto> Create(string categoryCode, string name, int? parentId)
@@ -211,18 +230,11 @@ namespace webstie_BanSach.Business
                     };
 
                     db.Categories.InsertOnSubmit(category);
-                    var next = parentId;
-                    var seen = new System.Collections.Generic.HashSet<int>();
-                    while (next.HasValue)
+                    if (!ValidParent(db, category.CategoryId, parentId))
                     {
-                        if (next == category.CategoryId || !seen.Add(next.Value) ||
-                            !db.Categories.Any(c => c.CategoryId == next.Value && !c.IsDeleted))
-                        {
-                            result.ErrCode = (int)EnumErrCode.InvalidInput;
-                            result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
-                            return result;
-                        }
-                        next = db.ExecuteQuery<int?>("SELECT ParentId FROM Categories WHERE CategoryId={0}", next.Value).Single();
+                        result.ErrCode = (int)EnumErrCode.InvalidInput;
+                        result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
+                        return result;
                     }
                     db.SubmitChanges();
                     db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
@@ -241,8 +253,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("CategoryMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi thêm danh mục: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi thêm danh mục. Vui lòng tải lại và thử lại.";
             }
 
             return result;
@@ -296,18 +309,11 @@ namespace webstie_BanSach.Business
                     category.UpdatedAtUtc = DateTime.UtcNow;
                     category.DeletedAtUtc = isDeleted ? (DateTime?)DateTime.UtcNow : null;
 
-                    var next = parentId;
-                    var seen = new System.Collections.Generic.HashSet<int>();
-                    while (next.HasValue)
+                    if (!ValidParent(db, category.CategoryId, parentId))
                     {
-                        if (next == category.CategoryId || !seen.Add(next.Value) ||
-                            !db.Categories.Any(c => c.CategoryId == next.Value && !c.IsDeleted))
-                        {
-                            result.ErrCode = (int)EnumErrCode.InvalidInput;
-                            result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
-                            return result;
-                        }
-                        next = db.ExecuteQuery<int?>("SELECT ParentId FROM Categories WHERE CategoryId={0}", next.Value).Single();
+                        result.ErrCode = (int)EnumErrCode.InvalidInput;
+                        result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
+                        return result;
                     }
                     db.SubmitChanges();
                     db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
@@ -326,8 +332,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("CategoryMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi cập nhật danh mục: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi cập nhật danh mục. Vui lòng tải lại và thử lại.";
             }
 
             return result;
@@ -375,8 +382,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("CategoryMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi xóa danh mục: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi xóa danh mục. Vui lòng tải lại và thử lại.";
                 result.Data = false;
             }
 

@@ -11,7 +11,9 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult PublisherList() { return View(); }
         public ActionResult AddPublisher() { return View(); }
-        public ActionResult UpdatePublisher(int? id) { ViewBag.PublisherId = id; return View(); }
+        public ActionResult UpdatePublisher(int? id) {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("PublisherList");
+            ViewBag.PublisherId = id; return View(); }
 
         [HttpPost]
         public JsonResult GetPublisherList(string keyword, string status, int page = 1, string sortBy = "UpdatedAtUtc", string sortDir = "desc")

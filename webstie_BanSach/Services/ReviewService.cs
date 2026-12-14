@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Transactions;
 using webstie_BanSach.Models;
@@ -9,18 +9,18 @@ namespace webstie_BanSach.Services {
         public ReviewWriteModel GetState(DatabaseDataContext db,long userId,long bookId) {
             return db.Books.Where(b=>b.BookId==bookId && b.Active && !b.IsDeleted).Select(b=>new ReviewWriteModel {
                 BookId=b.BookId,Existing=db.BookReviews.Any(r=>r.BookId==b.BookId && r.UserId==userId),
-                Hidden=db.BookReviews.Any(r=>r.BookId==b.BookId && r.UserId==userId) && !db.BookReviews.Any(r=>r.BookId==b.BookId && r.UserId==userId && !r.IsDeleted),
+                Hidden=db.BookReviews.Any(r=>r.BookId==b.BookId && r.UserId==userId) && !db.BookReviews.Any(r=>r.BookId==b.BookId && r.UserId==userId && !r.IsDeleted && r.Approved),
                 Eligible=(from o in db.Orders join i in db.OrderItems on o.OrderId equals i.OrderId where o.UserId==userId && o.StatusCode=="COMPLETED" && i.BookId==b.BookId select o.OrderId).Any(),
                 Ordered=(from o in db.Orders join i in db.OrderItems on o.OrderId equals i.OrderId where o.UserId==userId && i.BookId==b.BookId select o.OrderId).Any()
             }).SingleOrDefault();
         }
         public ReviewWriteModel Get(DatabaseDataContext db,long userId,long bookId) {
             var book=db.Books.Where(b=>b.BookId==bookId && b.Active && !b.IsDeleted).Select(b=>new {b.BookId,b.Title,b.CoverUrl}).SingleOrDefault(); if(book==null)return null;
-            var review=db.BookReviews.Where(r=>r.BookId==bookId && r.UserId==userId).OrderBy(r=>r.IsDeleted).Select(r=>new {r.Rating,r.Title,r.Comment,r.IsDeleted}).FirstOrDefault();
+            var review=db.BookReviews.Where(r=>r.BookId==bookId && r.UserId==userId).OrderBy(r=>r.IsDeleted).Select(r=>new {r.Rating,r.Title,r.Comment,r.IsDeleted,r.Approved}).FirstOrDefault();
             var orders=from o in db.Orders join i in db.OrderItems on o.OrderId equals i.OrderId where o.UserId==userId && i.BookId==bookId select o.StatusCode;
             var eligible=orders.Any(s=>s=="COMPLETED");
             var authors=(from ba in db.BookAuthors join a in db.Authors on ba.AuthorId equals a.AuthorId where ba.BookId==bookId && !a.IsDeleted select a.AuthorName).ToList();
-            return new ReviewWriteModel {BookId=book.BookId,BookTitle=book.Title,CoverUrl=book.CoverUrl,Authors=string.Join(", ",authors),Existing=review!=null,Hidden=review!=null && review.IsDeleted,ExistingRating=review==null?0:review.Rating,ExistingTitle=review==null?null:review.Title,ExistingComment=review==null?null:review.Comment,Eligible=eligible,Ordered=!eligible && orders.Any()};
+            return new ReviewWriteModel {BookId=book.BookId,BookTitle=book.Title,CoverUrl=book.CoverUrl,Authors=string.Join(", ",authors),Existing=review!=null,Hidden=review!=null && (review.IsDeleted || !review.Approved),ExistingRating=review==null?0:review.Rating,ExistingTitle=review==null?null:review.Title,ExistingComment=review==null?null:review.Comment,Eligible=eligible,Ordered=!eligible && orders.Any()};
         }
         public ReviewWriteModel Get(long userId,long bookId) {using(var db=new DatabaseDataContext())return Get(db,userId,bookId);}
         public void Create(long userId,long bookId,int rating,string title,string comment) {

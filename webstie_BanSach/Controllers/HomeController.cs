@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -59,7 +59,7 @@ namespace webstie_BanSach.Controllers
         {
             if (books.Count == 0) return;
             var ids = books.Select(b => b.BookId).ToList();
-            var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Rating > 0 && ids.Contains(r.BookId))
+            var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Approved && r.Rating > 0 && ids.Contains(r.BookId))
                 .GroupBy(r => r.BookId)
                 .Select(g => new { BookId = g.Key, Average = g.Average(r => (double)r.Rating), Count = g.Count() })
                 .ToDictionary(r => r.BookId);

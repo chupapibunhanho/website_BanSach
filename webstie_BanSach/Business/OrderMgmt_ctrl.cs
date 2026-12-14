@@ -44,6 +44,7 @@ namespace webstie_BanSach.Business
 
         public class OrderDetailDto
         {
+            public bool InventoryRecorded { get; set; }
             public long OrderId { get; set; }
             public string OrderCode { get; set; }
             public long? UserId { get; set; }
@@ -181,8 +182,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("OrderMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách đơn hàng: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách đơn hàng. Vui lòng tải lại và thử lại.";
                 result.Data = new OrderPagedResult { Items = new List<OrderListItemDto>(), CurrentPage = 1, TotalPages = 1, TotalRecords = 0 };
             }
             return result;
@@ -238,6 +240,7 @@ namespace webstie_BanSach.Business
                     result.ErrDesc = "Lấy thông tin đơn hàng thành công";
                     result.Data = new OrderDetailDto
                     {
+                        InventoryRecorded = Services.OrderLedger.HasDebit(db,order.OrderId),
                         OrderId = order.OrderId,
                         OrderCode = order.OrderCode,
                         UserId = order.UserId,
@@ -266,8 +269,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("OrderMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin đơn hàng: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin đơn hàng. Vui lòng tải lại và thử lại.";
             }
             return result;
         }
@@ -279,106 +283,108 @@ namespace webstie_BanSach.Business
             {
                 using (var db = new DatabaseDataContext())
                 {
-                    result.Data = db.PaymentMethods.OrderBy(p => p.MethodName)
-                        .Select(p => new OptionItemDto { Id = p.MethodId, Name = p.MethodName }).ToList();
+                    result.Data = db.ExecuteQuery<OptionItemDto>("SELECT MethodId Id, MethodName Name FROM dbo.PaymentMethods WHERE IsActive=1 ORDER BY MethodName").ToList();
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Lấy phương thức thanh toán thành công";
                 }
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("OrderMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy phương thức thanh toán: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy phương thức thanh toán. Vui lòng tải lại và thử lại.";
                 result.Data = new List<OptionItemDto>();
             }
             return result;
         }
 
-        public FunctResult<object> Update(long orderId, string statusCode, string paymentStatusCode, int? paymentMethodId, string carrierName, string trackingNumber, string shipmentStatusCode)
+        public static bool CanTransition(string current, string next)
+        {
+            switch (current)
+            {
+                case "PENDING": return next == "CONFIRMED" || next == "CANCELLED";
+                case "CONFIRMED": return next == "PROCESSING" || next == "CANCELLED";
+                case "PROCESSING": return next == "SHIPPING" || next == "CANCELLED";
+                case "SHIPPING": return next == "COMPLETED";
+                default: return false;
+            }
+        }
+
+        public FunctResult<object> Update(long orderId, string expectedStatus, string statusCode,
+            string carrierName, string trackingNumber, string reason)
         {
             var result = new FunctResult<object>();
             try
             {
-                statusCode = (statusCode ?? "").Trim().ToUpper();
-                paymentStatusCode = (paymentStatusCode ?? "").Trim().ToUpper();
-                carrierName = string.IsNullOrWhiteSpace(carrierName) ? null : carrierName.Trim();
-                trackingNumber = string.IsNullOrWhiteSpace(trackingNumber) ? null : trackingNumber.Trim();
-                shipmentStatusCode = string.IsNullOrWhiteSpace(shipmentStatusCode) ? null : shipmentStatusCode.Trim().ToUpper();
-
-                if (orderId <= 0 || string.IsNullOrWhiteSpace(statusCode) || string.IsNullOrWhiteSpace(paymentStatusCode))
-                {
-                    result.ErrCode = (int)EnumErrCode.MissingInput;
-                    result.ErrDesc = "Vui lòng chọn trạng thái đơn hàng và thanh toán";
-                    return result;
-                }
-
-                var allowedStatus = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PENDING", "CONFIRMED", "SHIPPING", "COMPLETED", "CANCELLED" };
-                var allowedPay = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "UNPAID", "PAID", "REFUNDED", "FAILED" };
-                if (!allowedStatus.Contains(statusCode)) { result.ErrCode = (int)EnumErrCode.InvalidInput; result.ErrDesc = "Trạng thái đơn hàng không hợp lệ"; return result; }
-                if (!allowedPay.Contains(paymentStatusCode)) { result.ErrCode = (int)EnumErrCode.InvalidInput; result.ErrDesc = "Trạng thái thanh toán không hợp lệ"; return result; }
-
+                var next = (statusCode ?? "").Trim().ToUpperInvariant();
+                using (var tx = new System.Transactions.TransactionScope())
                 using (var db = new DatabaseDataContext())
                 {
-                    var order = db.Orders.FirstOrDefault(o => o.OrderId == orderId);
-                    if (order == null)
+                    db.Connection.Open();
+                    var order = db.ExecuteQuery<Order>("SELECT * FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderId={0}",orderId).SingleOrDefault();
+                    if (order == null) throw new InvalidOperationException("Đơn hàng không tồn tại.");
+                    string previous = order.StatusCode.ToUpperInvariant();
+                    if (previous != expectedStatus || !CanTransition(previous,next))
+                        throw new InvalidOperationException("Trạng thái không hợp lệ hoặc đã thay đổi. Hãy tải lại đơn.");
+                    var payments = db.ExecuteQuery<Payment>(@"SELECT * FROM dbo.Payments WITH (UPDLOCK,HOLDLOCK)
+                        WHERE OrderId={0}",orderId).ToList();
+                    if (payments.Any(p => p.StatusCode == "PENDING" || p.StatusCode == "REFUNDED" ||
+                        (p.StatusCode == "FAILED" && p.PaidAtUtc.HasValue)))
+                        throw new InvalidOperationException("Cần đối soát giao dịch trước khi xử lý.");
+                    var paid = payments.Where(p => p.StatusCode == "PAID").ToList();
+                    bool collected = paid.Count > 0 && paid.All(p => p.PaidAtUtc.HasValue && p.Currency == "VND")
+                        && paid.Sum(p => p.Amount) == order.GrandTotal;
+                    bool cod = db.PaymentMethods.Any(m => m.MethodId == order.PaymentMethodId && m.MethodCode == "COD");
+                    bool reconcileCod = next == "COMPLETED" && cod && collected && order.PaymentStatusCode == "UNPAID"
+                        && paid.All(p => p.PaymentMethodId == order.PaymentMethodId);
+                    if ((!reconcileCod && collected != (order.PaymentStatusCode == "PAID")) || (paid.Count > 0 && !collected)
+                        || order.PaymentStatusCode == "REFUNDED" || order.PaymentStatusCode == "PENDING")
+                        throw new InvalidOperationException("Số tiền hoặc trạng thái thanh toán chưa khớp. Cần đối soát.");
+                    if (next == "CANCELLED")
                     {
-                        result.ErrCode = (int)EnumErrCode.NotExist;
-                        result.ErrDesc = "Đơn hàng không tồn tại";
-                        return result;
-                    }
-
-                    if (paymentMethodId.HasValue && paymentMethodId.Value > 0)
-                    {
-                        bool pmExists = db.PaymentMethods.Any(p => p.MethodId == paymentMethodId.Value);
-                        if (!pmExists) { result.ErrCode = (int)EnumErrCode.InvalidInput; result.ErrDesc = "Phương thức thanh toán không hợp lệ"; return result; }
-                        order.PaymentMethodId = paymentMethodId.Value;
-                    }
-                    else
-                    {
-                        order.PaymentMethodId = null;
-                    }
-
-                    order.StatusCode = statusCode;
-                    order.PaymentStatusCode = paymentStatusCode;
-                    order.CarrierName = carrierName;
-                    order.TrackingNumber = trackingNumber;
-                    order.ShipmentStatusCode = shipmentStatusCode;
-
-                    var now = DateTime.UtcNow;
-                    if (statusCode == "SHIPPING" && !order.ShippedAtUtc.HasValue) order.ShippedAtUtc = now;
-
-                    if (statusCode == "COMPLETED")
-                    {
-                        if (!order.ShippedAtUtc.HasValue) order.ShippedAtUtc = now;
-                        if (!order.DeliveredAtUtc.HasValue) order.DeliveredAtUtc = now;
-                        if (!order.CompletedAtUtc.HasValue) order.CompletedAtUtc = now;
-                    }
-                    else if (statusCode == "CANCELLED")
-                    {
-                        if (!order.CompletedAtUtc.HasValue) order.CompletedAtUtc = now;
+                        Services.OrderLedger.Cancel(db,orderId,previous,reason);
                     }
                     else
                     {
-                        // Avoid violating DB CHECK constraints (e.g. CK_Orders_CompletedAt) when order is not completed/cancelled.
-                        order.CompletedAtUtc = null;
-                        if (statusCode == "PENDING" || statusCode == "CONFIRMED")
+                        if (!Services.OrderLedger.HasDebit(db,orderId))
+                            throw new InvalidOperationException("Đơn cũ chưa có bằng chứng trừ kho. Cần đối soát.");
+                        if (!collected && (!cod || order.PaymentStatusCode != "UNPAID" || next == "COMPLETED"))
+                            throw new InvalidOperationException("Chưa có chứng từ thanh toán đủ tiền.");
+                        if (next == "SHIPPING")
                         {
-                            order.ShippedAtUtc = null;
-                            order.DeliveredAtUtc = null;
-                            order.ShipmentStatusCode = string.IsNullOrWhiteSpace(shipmentStatusCode) ? null : shipmentStatusCode;
+                            if (string.IsNullOrWhiteSpace(carrierName) || string.IsNullOrWhiteSpace(trackingNumber))
+                                throw new InvalidOperationException("Vui lòng nhập đơn vị vận chuyển và mã vận đơn.");
+                            db.ExecuteCommand(@"UPDATE dbo.Orders SET CarrierName={1},TrackingNumber={2},
+                                ShippedAtUtc=SYSUTCDATETIME(),ShipmentStatusCode='IN_TRANSIT' WHERE OrderId={0}",
+                                orderId,carrierName.Trim(),trackingNumber.Trim());
                         }
+                        if (next == "COMPLETED")
+                        {
+                            if (order.ShippedAtUtc == null || order.ShipmentStatusCode != "IN_TRANSIT")
+                                throw new InvalidOperationException("Đơn chưa bàn giao hoặc giao không thành công.");
+                            db.ExecuteCommand(@"UPDATE dbo.Orders SET DeliveredAtUtc=SYSUTCDATETIME(),
+                                ShipmentStatusCode='DELIVERED',PaymentStatusCode='PAID' WHERE OrderId={0}",orderId);
+                        }
+                        if (db.ExecuteCommand(@"UPDATE dbo.Orders SET StatusCode={1},
+                            CompletedAtUtc=CASE WHEN {1}='COMPLETED' THEN SYSUTCDATETIME() ELSE NULL END
+                            WHERE OrderId={0} AND StatusCode={2}",orderId,next,previous) != 1)
+                            throw new InvalidOperationException("Đơn đã thay đổi.");
                     }
-
-                    db.SubmitChanges();
-                    result.ErrCode = (int)EnumErrCode.Success;
-                    result.ErrDesc = "Cập nhật đơn hàng thành công";
-                    result.Data = new { order.OrderId };
+                    tx.Complete();
                 }
+                result.ErrCode = (int)EnumErrCode.Success;
+                result.ErrDesc = "Cập nhật đơn hàng thành công";
+                result.Data = new { OrderId=orderId };
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
+            {
+                result.ErrCode = (int)EnumErrCode.InvalidInput;
+                result.ErrDesc = ex.Message;
+            }
+            catch (Exception)
             {
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi cập nhật đơn hàng: " + ex.Message;
+                result.ErrDesc = "Không thể cập nhật. Vui lòng tải lại đơn và kiểm tra mã vận đơn.";
             }
             return result;
         }

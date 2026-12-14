@@ -39,9 +39,8 @@
     function updateSortIndicators(){ $('th.sortable').removeClass('active').each(function(){ var col=$(this).data('sort'), ind=$(this).find('.sort-indicator'); if(col===sortBy){$(this).addClass('active'); ind.text(sortDir==='asc'?'▲':'▼');} else {ind.text('↕');} }); }
     function loadData(page){
         currentPage=page||1;
-        $('#tblBody').html('<tr><td colspan="5" class="text-center text-muted">Đang tải dữ liệu...</td></tr>');
-        $.ajax({url:'@Url.Action("GetAuthorList","AuthorMgmt")',type:'POST',data:{keyword:$('#txtKeyword').val(),status:$('#ddlStatus').val(),page:currentPage,sortBy:sortBy,sortDir:sortDir},
-            success:function(res){ console.log('[AuthorMgmt] GetAuthorList response:',res);
+        loadAdminTable('#tblBody', {url:'@Url.Action("GetAuthorList","AuthorMgmt")',type:'POST',data:{keyword:$('#txtKeyword').val(),status:$('#ddlStatus').val(),page:currentPage,sortBy:sortBy,sortDir:sortDir},
+            success:function(res){
                 if(!res||res.ErrCode!==1||!res.Data){ var e=(res&&res.ErrDesc?res.ErrDesc:'Không thể tải dữ liệu')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''); $('#tblBody').html('<tr><td colspan="5" class="text-center text-danger">'+esc(e)+'</td></tr>'); $('#pagination').empty(); $('#pagingInfo').text(''); return; }
                 render(res.Data.Items||[]); renderPaging(res.Data);
             },

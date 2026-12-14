@@ -87,8 +87,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("AuthorMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách tác giả: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách tác giả. Vui lòng tải lại và thử lại.";
                 result.Data = new AuthorPagedResult { Items = new List<AuthorListItemDto>(), CurrentPage = 1, TotalPages = 1, TotalRecords = 0 };
             }
             return result;
@@ -108,7 +109,8 @@ namespace webstie_BanSach.Business
                     result.Data = new AuthorDetailDto { AuthorId = a.AuthorId, AuthorName = a.AuthorName, IsDeleted = a.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin tác giả: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("AuthorMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin tác giả. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -131,7 +133,8 @@ namespace webstie_BanSach.Business
                     result.Data = new AuthorDetailDto { AuthorId = entity.AuthorId, AuthorName = entity.AuthorName, IsDeleted = entity.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi thêm tác giả: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("AuthorMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi thêm tác giả. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -164,7 +167,8 @@ namespace webstie_BanSach.Business
                     result.Data = new AuthorDetailDto { AuthorId = a.AuthorId, AuthorName = a.AuthorName, IsDeleted = a.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi cập nhật tác giả: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("AuthorMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi cập nhật tác giả. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -189,7 +193,8 @@ namespace webstie_BanSach.Business
                     result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Xóa tác giả thành công"; result.Data = true;
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi xóa tác giả: " + ex.Message; result.Data = false; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("AuthorMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi xóa tác giả. Vui lòng tải lại và thử lại."; result.Data = false; }
             return result;
         }
     }

@@ -29,18 +29,16 @@
 
             <div class="col-md-4">
                 <label for="ddlStatusCode" class="form-label">Trạng thái đơn hàng <span class="text-danger">*</span></label>
-                <select class="form-select" id="ddlStatusCode">
-                    <option value="PENDING">PENDING</option>
-                    <option value="CONFIRMED">CONFIRMED</option>
-                    <option value="SHIPPING">SHIPPING</option>
-                    <option value="COMPLETED">COMPLETED</option>
-                    <option value="CANCELLED">CANCELLED</option>
-                </select>
+                <select class="form-select" id="ddlStatusCode" required></select>
+                <label class="mt-2" id="reasonWrap" hidden>Lý do hủy
+                    <textarea id="cancelReason" class="form-control" maxlength="500"></textarea>
+                </label>
             </div>
             <div class="col-md-4">
                 <label for="ddlPaymentStatusCode" class="form-label">Trạng thái thanh toán <span class="text-danger">*</span></label>
-                <select class="form-select" id="ddlPaymentStatusCode">
+                <select class="form-select" id="ddlPaymentStatusCode" disabled>
                     <option value="UNPAID">UNPAID</option>
+                <option value="PENDING">PENDING</option>
                     <option value="PAID">PAID</option>
                     <option value="REFUNDED">REFUNDED</option>
                     <option value="FAILED">FAILED</option>
@@ -48,7 +46,7 @@
             </div>
             <div class="col-md-4">
                 <label for="ddlPaymentMethod" class="form-label">Phương thức thanh toán</label>
-                <select class="form-select" id="ddlPaymentMethod"><option value="">-- Chưa chọn --</option></select>
+                <select class="form-select" id="ddlPaymentMethod" disabled><option value="">-- Chưa chọn --</option></select>
             </div>
 
             <div class="col-md-4">
@@ -61,14 +59,7 @@
             </div>
             <div class="col-md-4">
                 <label for="ddlShipmentStatusCode" class="form-label">Trạng thái giao hàng</label>
-                <select class="form-select" id="ddlShipmentStatusCode">
-                    <option value="">-- Chưa có --</option>
-                    <option value="PENDING">PENDING</option>
-                    <option value="PICKED">PICKED</option>
-                    <option value="SHIPPING">SHIPPING</option>
-                    <option value="DELIVERED">DELIVERED</option>
-                    <option value="RETURNED">RETURNED</option>
-                </select>
+                <input class="form-control" id="ddlShipmentStatusCode" readonly />
             </div>
 
             <div class="col-12">
@@ -87,15 +78,14 @@
     function fmtMoney(v){ return Number(v||0).toLocaleString('vi-VN') + ' ₫'; }
     function esc(t){ return $('<div/>').text(t==null?'':t).html(); }
 
-    function loadPaymentMethods(){
-        return $.get('@Url.Action("GetPaymentMethods","OrderMgmt")').then(function(res){
-            console.log('[OrderMgmt] GetPaymentMethods response:', res);
-            if(res && res.ErrCode===1 && res.Data){
-                (res.Data||[]).forEach(function(pm){ $('#ddlPaymentMethod').append('<option value="'+pm.Id+'">'+esc(pm.Name)+'</option>'); });
-            }
-        }, function(xhr,s,e){ console.error('[OrderMgmt] GetPaymentMethods error:', {status:s,error:e,httpStatus:xhr.status,responseText:xhr.responseText}); showToast('Lỗi tải PTTT [HTTP '+xhr.status+']','error'); });
-    }
-
+    var previous;
+    $('#btnSave').prop('disabled',true);
+    $('#ddlStatusCode').on('change', function(){
+        var cancel = this.value === 'CANCELLED';
+        $('#reasonWrap').prop('hidden',!cancel);
+        $('#cancelReason').prop('required',cancel);
+        $('#txtCarrierName,#txtTrackingNumber').prop('readonly',this.value !== 'SHIPPING').prop('required',this.value === 'SHIPPING');
+    });
     function loadOrder(){
         if(!orderId){ showToast('Thiếu ID đơn hàng cần cập nhật','error'); return; }
         $('#btnDetail').attr('href','@Url.Action("OrderDetail","OrderMgmt")?id='+orderId);
@@ -106,9 +96,20 @@
             $('#txtOrderCode').val(d.OrderCode||'');
             $('#txtBuyerName').val(d.BuyerName||'');
             $('#txtGrandTotal').val(fmtMoney(d.GrandTotal));
-            $('#ddlStatusCode').val((d.StatusCode||'PENDING').toUpperCase());
+            previous = d.StatusCode.toUpperCase();
+            var steps = { PENDING:['CONFIRMED','CANCELLED'], CONFIRMED:['PROCESSING','CANCELLED'],
+                          PROCESSING:['SHIPPING','CANCELLED'], SHIPPING:['COMPLETED'] };
+            var choices = d.InventoryRecorded ? (steps[previous] || []) : [];
+            if (!d.InventoryRecorded && steps[previous])
+                $('#updateOrderForm').prepend('<div class="alert alert-warning">Đơn cũ chưa có nhật ký trừ kho. Cần đối soát trước khi xử lý.</div>');
+            var status = $('#ddlStatusCode').empty().append(new Option(previous + ' (hiện tại)', ''));
+            choices.forEach(function(code){ status.append(new Option(code,code)); });
+            status.trigger('change').prop('disabled', !choices.length);
+            $('#btnSave').prop('disabled', !choices.length);
+            $('#ddlPaymentMethod').empty().append(new Option(d.PaymentMethodName || 'Chưa chọn', d.PaymentMethodId || ''));
             $('#ddlPaymentStatusCode').val((d.PaymentStatusCode||'UNPAID').toUpperCase());
             $('#ddlPaymentMethod').val(d.PaymentMethodId || '');
+            if (previous === 'SHIPPING') $('#updateOrderForm').prepend('<p class="alert alert-info">Chỉ xác nhận hoàn tất khi đã giao hàng và có chứng từ thu đủ tiền trên hệ thống.</p>');
             $('#txtCarrierName').val(d.CarrierName||'');
             $('#txtTrackingNumber').val(d.TrackingNumber||'');
             $('#ddlShipmentStatusCode').val((d.ShipmentStatusCode||'').toUpperCase());
@@ -119,14 +120,14 @@
     $('#updateOrderForm').on('submit', function(e){
         e.preventDefault();
         if(!orderId){ showToast('Thiếu ID đơn hàng','error'); return; }
+        if (!confirm('Chuyển đơn từ ' + previous + ' sang ' + $('#ddlStatusCode').val() + '?')) return;
         var payload = {
             txt_OrderId: orderId,
             txt_StatusCode: $('#ddlStatusCode').val(),
-            txt_PaymentStatusCode: $('#ddlPaymentStatusCode').val(),
-            txt_PaymentMethodId: $('#ddlPaymentMethod').val() || null,
+            expectedStatus: previous,
             txt_CarrierName: $.trim($('#txtCarrierName').val()),
             txt_TrackingNumber: $.trim($('#txtTrackingNumber').val()),
-            txt_ShipmentStatusCode: $('#ddlShipmentStatusCode').val() || null
+            reason: $.trim($('#cancelReason').val())
         };
         $('#btnSave').prop('disabled', true).text('Đang lưu...');
         $.ajax({
@@ -145,7 +146,7 @@
         });
     });
 
-    loadPaymentMethods().always(loadOrder);
+    loadOrder();
 })();
 </script>
 }

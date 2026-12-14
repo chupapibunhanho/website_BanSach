@@ -87,8 +87,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("PublisherMgmt {0}", ex.GetType().Name);
                 result.ErrCode = (int)EnumErrCode.Error;
-                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách nhà xuất bản: " + ex.Message;
+                result.ErrDesc = "Có lỗi xảy ra khi lấy danh sách nhà xuất bản. Vui lòng tải lại và thử lại.";
                 result.Data = new PublisherPagedResult { Items = new List<PublisherListItemDto>(), CurrentPage = 1, TotalPages = 1, TotalRecords = 0 };
             }
             return result;
@@ -108,7 +109,8 @@ namespace webstie_BanSach.Business
                     result.Data = new PublisherDetailDto { PublisherId = p.PublisherId, PublisherName = p.PublisherName, IsDeleted = p.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin nhà xuất bản: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("PublisherMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi lấy thông tin nhà xuất bản. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -131,7 +133,8 @@ namespace webstie_BanSach.Business
                     result.Data = new PublisherDetailDto { PublisherId = entity.PublisherId, PublisherName = entity.PublisherName, IsDeleted = entity.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi thêm nhà xuất bản: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("PublisherMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi thêm nhà xuất bản. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -164,7 +167,8 @@ namespace webstie_BanSach.Business
                     result.Data = new PublisherDetailDto { PublisherId = p.PublisherId, PublisherName = p.PublisherName, IsDeleted = p.IsDeleted };
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi cập nhật nhà xuất bản: " + ex.Message; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("PublisherMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi cập nhật nhà xuất bản. Vui lòng tải lại và thử lại."; }
             return result;
         }
 
@@ -189,7 +193,8 @@ namespace webstie_BanSach.Business
                     result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Xóa nhà xuất bản thành công"; result.Data = true;
                 }
             }
-            catch (Exception ex) { result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi xóa nhà xuất bản: " + ex.Message; result.Data = false; }
+            catch (Exception ex) {
+                System.Diagnostics.Trace.TraceError("PublisherMgmt {0}", ex.GetType().Name); result.ErrCode = (int)EnumErrCode.Error; result.ErrDesc = "Có lỗi xảy ra khi xóa nhà xuất bản. Vui lòng tải lại và thử lại."; result.Data = false; }
             return result;
         }
     }

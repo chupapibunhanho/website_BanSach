@@ -167,6 +167,7 @@
     <Compile Include="Services\EmailService.cs" />
     <Compile Include="Services\CartService.cs" />
     <Compile Include="Services\CheckoutQuoteService.cs" />
+    <Compile Include="Services\OrderLedger.cs" />
     <Compile Include="Services\CheckoutOrderService.cs" />
     <Compile Include="Services\CheckoutEmailVerification.cs" />
     <Compile Include="Services\CheckoutHandoff.cs" />

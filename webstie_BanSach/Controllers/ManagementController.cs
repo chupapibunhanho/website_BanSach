@@ -98,7 +98,9 @@ namespace webstie_BanSach.Controllers
                 return Change(@"INSERT Coupons(Code,Type,Value,MaxUses,IsActive,UsedCount,CreatedAtUtc)
                     VALUES({0},{1},{2},NULLIF({3},-1),{4},0,SYSUTCDATETIME())", code, label, amount, limit ?? -1, active);
             return Change(@"UPDATE Coupons SET Code={0},Type={1},Value={2},MaxUses=NULLIF({3},-1),IsActive={4}
-                WHERE CouponId={5} AND ({3}=-1 OR UsedCount<={3})", code, label, amount, limit ?? -1, active, id);
+                WHERE CouponId={5} AND ({3}=-1 OR UsedCount<={3})
+                AND ((Code={0} AND Type={1} AND Value={2}) OR NOT EXISTS
+                (SELECT 1 FROM CouponRedemptions WHERE CouponId={5}))", code, label, amount, limit ?? -1, active, id);
         }
     }
 
@@ -140,9 +142,9 @@ namespace webstie_BanSach.Controllers
     {
         public ActionResult Revenue()
         {
-            return Page("Doanh thu theo tháng", "Revenue", @"SELECT CONVERT(char(7),CreatedAtUtc,120) Code,
+            return Page("Doanh thu theo tháng", "Revenue", @"SELECT CONVERT(char(7),DATEADD(hour,7,CreatedAtUtc),120) Code,
                 COUNT(*) Used,SUM(GrandTotal) Amount FROM Orders WHERE StatusCode='COMPLETED'
-                GROUP BY CONVERT(char(7),CreatedAtUtc,120)");
+                GROUP BY CONVERT(char(7),DATEADD(hour,7,CreatedAtUtc),120)");
         }
     }
 }

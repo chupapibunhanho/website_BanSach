@@ -53,11 +53,12 @@ namespace webstie_BanSach.Controllers
                 var data = json == null ? null : json.Data;
                 if (data == null || !Equals(data.GetType().GetProperty("ErrCode")?.GetValue(data), 1)) return;
                 var form = ctx.HttpContext.Request.Form;
-                var target = form.AllKeys.FirstOrDefault(k => k != null && (k == "id" || (k.StartsWith("txt_") && k.EndsWith("Id"))));
+                var target = new[] { "id", "txt_OrderId", "txt_BookId", "txt_CategoryId", "txt_AuthorId", "txt_PublisherId" }
+                    .FirstOrDefault(k => !String.IsNullOrEmpty(form[k]));
                 using (var db = new DatabaseDataContext())
                     db.ExecuteCommand("INSERT dbo.AuditLog(ActorId,Operation,Target) VALUES({0},{1},{2})",
                         ctx.HttpContext.Session["AdminId"], ctx.RouteData.Values["controller"] + "." + ctx.ActionDescriptor.ActionName,
-                        target == null ? "new" : form[target] ?? "");
+                        target == null || form[target] == "0" ? "new" : form[target]);
                 tx.Complete();
             }
         }

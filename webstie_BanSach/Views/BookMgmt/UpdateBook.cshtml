@@ -45,7 +45,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Tồn kho</label>
-                    <input type="number" class="form-control" id="txtStock" min="0" step="1" />
+                    <input type="number" class="form-control" id="txtStock" required min="0" step="1" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Ảnh bìa (URL)</label>
@@ -104,7 +104,7 @@
                     $('#ddlCategory').val(d.CategoryId || '');
                     $('#ddlPublisher').val(d.PublisherId || '');
                     $('#txtPrice').val(d.Price); $('#coverPrice').val(d.CoverPrice || d.Price);
-                    $('#txtStock').val(d.Stock);
+                    $('#txtStock').val(d.Stock).data('original',d.Stock);
                     $('#txtCoverUrl').val(d.CoverUrl || '');
                     $('#txtDescription').val(d.Description || '');
                     var st = d.IsDeleted ? 'deleted' : (d.Active ? 'active' : 'inactive');
@@ -124,6 +124,7 @@
 
     $('#updateBookForm').on('submit', function (e) {
         e.preventDefault();
+        if ($('input[type=file]').prop('disabled')) { showToast('Đang tải ảnh bìa.','error'); return; }
         var _st = $('#ddlStatus').val();
         var payload = {
             txt_BookId: bookId,
@@ -132,7 +133,8 @@
             coverPrice: $('#coverPrice').val(), txt_Price: $('#txtPrice').val(),
             txt_CategoryId: $('#ddlCategory').val() || null,
             txt_PublisherId: $('#ddlPublisher').val() || null,
-            txt_Stock: $('#txtStock').val() || 0,
+            originalStock: $('#txtStock').data('original'),
+            txt_Stock: $('#txtStock').val(),
             txt_CoverUrl: $.trim($('#txtCoverUrl').val()),
             txt_Description: $.trim($('#txtDescription').val()),
             chk_Active: (_st !== 'inactive' && _st !== 'deleted'),
@@ -167,10 +169,12 @@
 <script>
 function uploadBookCover(input) {
     if(!input.files.length) return;
+    input.disabled = true;
     const data = new FormData();
     data.append("cover", input.files[0]);
     $.ajax({url:'@Url.Action("Upload","BookMgmt")',type:"POST",data:data,processData:false,contentType:false})
       .done(function(r){ if(r.ErrCode===1) $('#txtCoverUrl').val(r.Data); else alert(r.ErrDesc); })
-      .fail(function(){alert("Không thể tải ảnh bìa.");});
+      .fail(function(){showToast('Không thể tải ảnh bìa.','error');})
+      .always(function(){input.disabled=false;});
 }
 </script>

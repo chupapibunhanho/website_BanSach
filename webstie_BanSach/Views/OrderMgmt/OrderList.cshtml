@@ -18,6 +18,8 @@
                 <option value="all">Tất cả trạng thái</option>
                 <option value="PENDING">PENDING</option>
                 <option value="CONFIRMED">CONFIRMED</option>
+                <option value="PROCESSING">PROCESSING</option>
+                <option value="RETURNED">RETURNED</option>
                 <option value="SHIPPING">SHIPPING</option>
                 <option value="COMPLETED">COMPLETED</option>
                 <option value="CANCELLED">CANCELLED</option>
@@ -27,6 +29,7 @@
             <select id="ddlPaymentStatus" class="form-select">
                 <option value="all">Tất cả thanh toán</option>
                 <option value="UNPAID">UNPAID</option>
+                <option value="PENDING">PENDING</option>
                 <option value="PAID">PAID</option>
                 <option value="REFUNDED">REFUNDED</option>
                 <option value="FAILED">FAILED</option>
@@ -70,12 +73,11 @@
     function updateSortIndicators(){ $('th.sortable').removeClass('active').each(function(){ var col=$(this).data('sort'), ind=$(this).find('.sort-indicator'); if(col===sortBy){$(this).addClass('active'); ind.text(sortDir==='asc'?'▲':'▼');} else {ind.text('↕');} }); }
     function loadData(page){
         currentPage=page||1;
-        $('#tblBody').html('<tr><td colspan="8" class="text-center text-muted">Đang tải dữ liệu...</td></tr>');
-        $.ajax({
+        loadAdminTable('#tblBody', {
             url:'@Url.Action("GetOrderList","OrderMgmt")', type:'POST',
             data:{ keyword:$('#txtKeyword').val(), status:$('#ddlStatus').val(), paymentStatus:$('#ddlPaymentStatus').val(), page:currentPage, sortBy:sortBy, sortDir:sortDir },
             success:function(res){
-                console.log('[OrderMgmt] GetOrderList response:', res);
+
                 if(!res||res.ErrCode!==1||!res.Data){ var e=(res&&res.ErrDesc?res.ErrDesc:'Không thể tải dữ liệu')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''); $('#tblBody').html('<tr><td colspan="8" class="text-center text-danger">'+esc(e)+'</td></tr>'); $('#pagination').empty(); $('#pagingInfo').text(''); return; }
                 render(res.Data.Items||[]); renderPaging(res.Data);
             },

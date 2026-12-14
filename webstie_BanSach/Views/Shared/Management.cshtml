@@ -7,7 +7,7 @@
     bool coupon = Model.ListAction == "CouponList";
     bool review = Model.ListAction == "ReviewList";
     bool revenue = Model.ListAction == "Revenue";
-    var first = customer ? "Email" : review ? "Sách" : revenue ? "Tháng tạo đơn (UTC)" : "Mã";
+    var first = customer ? "Email" : review ? "Sách" : revenue ? "Tháng tạo đơn (UTC+7)" : "Mã";
     var second = customer ? "Họ tên" : review ? "Nội dung" : revenue ? "Số đơn hoàn tất" : coupon ? "Mức giảm" : "Tên phương thức";
 }
 <div class="app-content-header">
@@ -22,6 +22,7 @@
 </div>
 <div class="app-content">
 <div class="container-fluid">
+    @if (ViewBag.FilterError != null) { <div role="alert" class="alert alert-warning">@ViewBag.FilterError</div> }
     <div id="problem" role="alert" class="alert alert-danger" hidden></div>
     @if (customer && TempData["CustomerHint"] != null) {
         <p class="alert alert-info">@TempData["CustomerHint"]</p>
@@ -31,7 +32,7 @@
             <h2 class="h5 mb-3">@(item.Id == 0 ? "Thêm mới" : "Cập nhật")</h2>
             <input type="hidden" name="id" value="@item.Id" />
             <label class="mb-3">@first
-                <input class="form-control" name="code" value="@item.Code" maxlength="@(coupon ? 30 : 32)" readonly="@(!coupon && item.Id != 0)" required />
+                <input class="form-control" name="code" value="@item.Code" maxlength="@(coupon ? 30 : 32)" readonly="@(item.Id != 0 && (!coupon || item.Used > 0))" required />
             </label>
             @if (coupon) {
                 <label class="mb-3">Loại giảm

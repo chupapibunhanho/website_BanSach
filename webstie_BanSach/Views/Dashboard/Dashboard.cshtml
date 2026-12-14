@@ -5,23 +5,17 @@
 
 <div class="app-content-header">
     <div class="container-fluid">
-        <div class="row align-items-center">
-            <div class="col-sm-6">
-                <h3 class="mb-0">Dashboard</h3>
-                <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="@Url.Action("Dashboard","Dashboard")">Trang chủ</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
-                </ol>
-            </div>
-            <div class="col-sm-6 d-flex justify-content-end gap-2 mt-2 mt-sm-0">
-                <select id="ddlDays" class="form-select" style="max-width:180px;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h3 class="mb-0">Dashboard</h3>
+            <div class="d-flex align-items-center gap-2">
+                <select id="ddlDays" class="form-select" aria-label="Khoảng thời gian" style="max-width:180px;">
                     <option value="today">Hôm nay</option>
                     <option value="yesterday">Hôm qua</option>
                     <option value="7">7 ngày gần nhất</option>
                     <option value="30" selected>30 ngày gần nhất</option>
                     <option value="90">90 ngày gần nhất</option>
                 </select>
-                <button id="btnReload" class="btn btn-outline-primary" type="button"><i class="bi bi-arrow-clockwise"></i> Tải lại</button>
+                <button id="btnReload" class="btn btn-outline-primary text-nowrap" type="button"><i class="bi bi-arrow-clockwise"></i> Tải lại</button>
             </div>
         </div>
     </div>
@@ -238,7 +232,7 @@
             books.forEach(function (b) {
                 var cover = b.CoverUrl ? esc(b.CoverUrl) : '';
                 var img = cover
-                    ? '<img src="' + cover + '" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:4px;" class="me-2 border" />'
+                    ? '<img loading="lazy" decoding="async" src="' + cover + '" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:4px;" class="me-2 border" />'
                     : '<div class="me-2 border bg-light d-flex align-items-center justify-content-center text-muted" style="width:42px;height:58px;border-radius:4px;"><i class="bi bi-book"></i></div>';
                 var author = b.AuthorName ? '<div class="text-muted small">' + esc(b.AuthorName) + '</div>' : '';
                 bhtml += '<li class="list-group-item">' +
@@ -294,13 +288,12 @@
 
     function load() {
         var range = $('#ddlDays').val() || '30';
-        $('#recentOrdersBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Đang tải dữ liệu...</td></tr>');
-        $.ajax({
+        loadAdminTable('#recentOrdersBody', {
             url: '@Url.Action("GetDashboard","Dashboard")',
             type: 'POST',
             data: { range: range },
             success: function (res) {
-                console.log('[Dashboard] GetDashboard response:', res);
+
                 if (res && res.ErrCode === 1 && res.Data) { render(res.Data); }
                 else {
                     var msg = (res && res.ErrDesc ? res.ErrDesc : 'Không tải được dashboard') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');

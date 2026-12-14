@@ -93,14 +93,12 @@
             var keyword = $('#txtKeyword').val();
             var status = $('#ddlStatus').val();
 
-            $('#categoryTableBody').html('<tr><td colspan="6" class="text-center text-muted">Đang tải dữ liệu...</td></tr>');
-
-            $.ajax({
+            loadAdminTable('#categoryTableBody', {
                 url: '@Url.Action("GetCategoryList", "CategoryMgmt")',
                 type: 'POST',
                 data: { keyword: keyword, status: status, page: currentPage, sortBy: sortBy, sortDir: sortDir },
                 success: function (res) {
-                    console.log('[CategoryMgmt] GetCategoryList response:', res);
+
                     if (!res || res.ErrCode !== 1 || !res.Data) {
                         var errText = (res && res.ErrDesc ? res.ErrDesc : 'Không thể tải dữ liệu')
                             + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');

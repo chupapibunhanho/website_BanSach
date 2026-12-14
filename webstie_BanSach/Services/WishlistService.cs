@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Transactions;
@@ -60,7 +60,7 @@ namespace webstie_BanSach.Services {
                 var ids=db.ExecuteQuery<long>("SELECT f.BookId"+from+where+" ORDER BY "+orders[sort]+" OFFSET {"+skip+"} ROWS FETCH NEXT {"+take+"} ROWS ONLY",args.ToArray()).ToList();
                 var books=db.Books.Where(b=>ids.Contains(b.BookId)).Select(b=>new WishlistItemViewModel { BookId=b.BookId,Title=b.Title,CoverUrl=b.CoverUrl,Price=b.Price,Stock=b.Stock,Available=b.Active && !b.IsDeleted }).ToList();
                 if(ids.Count>0){ var authors=(from ba in db.BookAuthors join a in db.Authors on ba.AuthorId equals a.AuthorId where ids.Contains(ba.BookId) && !a.IsDeleted select new {ba.BookId,a.AuthorName}).ToList().GroupBy(x=>x.BookId).ToDictionary(g=>g.Key,g=>string.Join(", ",g.Select(x=>x.AuthorName).Distinct()));
-                    var ratings=db.BookReviews.Where(r=>ids.Contains(r.BookId) && !r.IsDeleted && r.Rating>0).GroupBy(r=>r.BookId).Select(g=>new {Id=g.Key,Avg=g.Average(x=>(double)x.Rating),Count=g.Count()}).ToDictionary(x=>x.Id);
+                    var ratings=db.BookReviews.Where(r=>ids.Contains(r.BookId) && !r.IsDeleted && r.Approved && r.Rating>0).GroupBy(r=>r.BookId).Select(g=>new {Id=g.Key,Avg=g.Average(x=>(double)x.Rating),Count=g.Count()}).ToDictionary(x=>x.Id);
                     foreach(var book in books){ string author; book.Authors=authors.TryGetValue(book.BookId,out author)?author:""; if(ratings.TryGetValue(book.BookId,out var rating)){book.Rating=rating.Avg;book.RatingCount=rating.Count;} } }
                 return new WishlistViewModel { Items=books.OrderBy(x=>ids.IndexOf(x.BookId)).ToList(),TotalCount=total,MatchedCount=matched,Page=page,Pages=pages,Search=search,Sort=sort,OwnerKey=OwnerKey(userId) };
             }

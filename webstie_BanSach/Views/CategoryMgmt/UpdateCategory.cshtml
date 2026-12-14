@@ -29,9 +29,10 @@
                 <select id="parentId" class="form-select"><option value="">Không có</option></select>
                 <script>
                 document.addEventListener('DOMContentLoaded',function(){
-                    $.get('@Url.Action("GetDropdownData","BookMgmt")',function(res){
-                        (res.Data.Categories || []).forEach(function(c){ $('#parentId').append(new Option(c.Name,c.Id)); });
-                        $('#parentId').val($('#parentId').data('selected') || '');
+                    $.get('@Url.Action("GetDropdownData","BookMgmt")',{includeAuthors:false},function(res){
+                        if(!res || !res.Data){ showToast('Không tải được danh mục cha','error'); return; }
+                        (res.Data.Categories || []).forEach(function(c){ if (String(c.Id) === $('#txtCategoryId').val()) return; $('#parentId').append(new Option(c.Name,c.Id)); });
+                        $('#parentId').val($('#parentId').data('selected') || '').data('loaded',true);
                     });
                 });
                 </script>
@@ -92,6 +93,7 @@
 
         $('#updateCategoryForm').on('submit', function (e) {
             e.preventDefault();
+            if (!$('#parentId').data('loaded')) { showToast('Vui lòng chờ tải danh mục cha.','error'); return; }
             var code = $.trim($('#txtCategoryCode').val());
             var name = $.trim($('#txtCategoryName').val());
             var isDeleted = $('#ddlStatus').val() === 'deleted';

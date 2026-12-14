@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -24,7 +24,7 @@ namespace webstie_BanSach.Controllers
                 { "", "b.CreatedAtUtc DESC, b.BookId DESC" }, { "newest", "b.CreatedAtUtc DESC, b.BookId DESC" },
                 { "bestselling", "COALESCE((SELECT SUM(CONVERT(bigint, oi.Quantity)) FROM dbo.OrderItems oi JOIN dbo.Orders o ON o.OrderId=oi.OrderId WHERE oi.BookId=b.BookId AND o.StatusCode='COMPLETED'),0) DESC, b.BookId DESC" },
                 { "price_asc", "b.Price ASC, b.BookId DESC" }, { "price_desc", "b.Price DESC, b.BookId DESC" },
-                { "rating", "COALESCE((SELECT AVG(CONVERT(float,r.Rating)) FROM dbo.BookReviews r WHERE r.BookId=b.BookId AND r.IsDeleted=0 AND r.Rating>0),0) DESC, b.BookId DESC" },
+                { "rating", "COALESCE((SELECT AVG(CONVERT(float,r.Rating)) FROM dbo.BookReviews r WHERE r.BookId=b.BookId AND r.IsDeleted=0 AND r.Approved=1 AND r.Rating>0),0) DESC, b.BookId DESC" },
                 { "title_asc", "b.Title COLLATE Latin1_General_100_CI_AI ASC, b.BookId DESC" }, { "title_desc", "b.Title COLLATE Latin1_General_100_CI_AI DESC, b.BookId DESC" }
             };
             if (q.Length > 200 || !orders.ContainsKey(sort) || (stock != "" && stock != "in" && stock != "out") ||
@@ -53,7 +53,7 @@ namespace webstie_BanSach.Controllers
                 if (publisherId.HasValue) where += " AND b.PublisherId=" + parameter(publisherId.Value);
                 if (minPrice.HasValue) where += " AND b.Price >= " + parameter(minPrice.Value);
                 if (maxPrice.HasValue) where += " AND b.Price <= " + parameter(maxPrice.Value);
-                if (minRating.HasValue) where += " AND COALESCE((SELECT AVG(CONVERT(float,r.Rating)) FROM dbo.BookReviews r WHERE r.BookId=b.BookId AND r.IsDeleted=0 AND r.Rating>0),0) >= " + parameter(minRating.Value);
+                if (minRating.HasValue) where += " AND COALESCE((SELECT AVG(CONVERT(float,r.Rating)) FROM dbo.BookReviews r WHERE r.BookId=b.BookId AND r.IsDeleted=0 AND r.Approved=1 AND r.Rating>0),0) >= " + parameter(minRating.Value);
                 if (stock == "in") where += " AND b.Stock > 0";
                 if (stock == "out") where += " AND b.Stock <= 0";
                 if (q.Length > 0)
@@ -78,7 +78,7 @@ namespace webstie_BanSach.Controllers
                                    where ids.Contains(ba.BookId) && !author.IsDeleted
                                    select new { ba.BookId, author.AuthorName }).ToList()
                                   .GroupBy(a => a.BookId).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(a => a.AuthorName).Distinct()));
-                    var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Rating > 0 && ids.Contains(r.BookId))
+                    var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Approved && r.Rating > 0 && ids.Contains(r.BookId))
                         .GroupBy(r => r.BookId).Select(g => new { Id = g.Key, Average = g.Average(r => (double)r.Rating), Count = g.Count() })
                         .ToDictionary(r => r.Id);
                     var sales = (from item in db.OrderItems join order in db.Orders on item.OrderId equals order.OrderId
@@ -157,7 +157,7 @@ namespace webstie_BanSach.Controllers
                                    select g.Key).Take(4).ToList();
                 var together = db.Books.Where(b => togetherIds.Contains(b.BookId) && b.Active && !b.IsDeleted).ToList()
                     .OrderBy(b => togetherIds.IndexOf(b.BookId)).ToList();
-                var ratings = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Rating >= 1 && r.Rating <= 5)
+                var ratings = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Approved && r.Rating >= 1 && r.Rating <= 5)
                     .GroupBy(r => r.Rating).Select(g => new { Rating = g.Key, Count = g.Count() }).ToList();
                 var counts = new int[6]; foreach (var rating in ratings) counts[rating.Rating] = rating.Count;
                 PopulateBookStats(db, new[] { book }.Concat(related).Concat(together).ToList());
@@ -180,7 +180,7 @@ namespace webstie_BanSach.Controllers
         private static ReviewPageViewModel GetReviews(DatabaseDataContext db, long id, int? rating, string sort, int page, int? knownCount = null)
         {
             const int size = 5;
-            var query = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Rating >= 1 && r.Rating <= 5);
+            var query = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Approved && r.Rating >= 1 && r.Rating <= 5);
             if (rating.HasValue) query = query.Where(r => r.Rating == rating.Value);
             var count = knownCount ?? query.Count(); var pages = (int)Math.Ceiling(count / (double)size);
             page = Math.Max(1, Math.Min(page, Math.Max(1, pages)));
@@ -212,7 +212,7 @@ namespace webstie_BanSach.Controllers
         private static void PopulateBookStats(DatabaseDataContext db, List<Book> books)
         {
             var ids = books.Select(b => b.BookId).Distinct().ToList(); if (ids.Count == 0) return;
-            var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Rating >= 1 && r.Rating <= 5 && ids.Contains(r.BookId))
+            var ratings = db.BookReviews.Where(r => !r.IsDeleted && r.Approved && r.Rating >= 1 && r.Rating <= 5 && ids.Contains(r.BookId))
                 .GroupBy(r => r.BookId).Select(g => new { Id = g.Key, Average = g.Average(r => (double)r.Rating), Count = g.Count() }).ToDictionary(x => x.Id);
             var sales = (from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId where o.StatusCode == "COMPLETED" && ids.Contains(i.BookId)
                          group i by i.BookId into g select new { Id = g.Key, Total = g.Sum(x => (long)x.Quantity) }).ToDictionary(x => x.Id);
@@ -230,7 +230,7 @@ namespace webstie_BanSach.Controllers
                 if (book == null) return HttpNotFound();
                 var names = (from ba in db.BookAuthors join a in db.Authors on ba.AuthorId equals a.AuthorId
                              where ba.BookId == id && !a.IsDeleted select a.AuthorName).ToList();
-                var ratings = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Rating > 0);
+                var ratings = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Approved && r.Rating > 0);
                 book.RatingCount = ratings.Count();
                 book.AverageRating = book.RatingCount > 0 ? ratings.Average(r => (double)r.Rating) : 0;
                 book.SoldCount = (from item in db.OrderItems join order in db.Orders on item.OrderId equals order.OrderId

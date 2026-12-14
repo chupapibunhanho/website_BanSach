@@ -88,6 +88,7 @@
 
     $('#addBookForm').on('submit', function (e) {
         e.preventDefault();
+        if ($('input[type=file]').prop('disabled')) { showToast('Đang tải ảnh bìa.','error'); return; }
         var authorIds = authorPicker.value();
         var payload = {
             txt_ISBN13: $.trim($('#txtISBN13').val()),
@@ -130,10 +131,12 @@
 <script>
 function uploadBookCover(input) {
     if(!input.files.length) return;
+    input.disabled = true;
     const data = new FormData();
     data.append("cover", input.files[0]);
     $.ajax({url:'@Url.Action("Upload","BookMgmt")',type:"POST",data:data,processData:false,contentType:false})
       .done(function(r){ if(r.ErrCode===1) $('#txtCoverUrl').val(r.Data); else alert(r.ErrDesc); })
-      .fail(function(){alert("Không thể tải ảnh bìa.");});
+      .fail(function(){showToast('Không thể tải ảnh bìa.','error');})
+      .always(function(){input.disabled=false;});
 }
 </script>

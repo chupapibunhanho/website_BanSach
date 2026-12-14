@@ -13,7 +13,8 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult BookList()
         {
-            return View();
+            var filters = _bookBusiness.GetDropdownData(includeAuthors: false);
+            return View(filters.Data);
         }
 
         public ActionResult AddBook()
@@ -23,6 +24,8 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult UpdateBook(long? id)
         {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("BookList");
+
             ViewBag.BookId = id;
             return View();
         }
@@ -35,9 +38,9 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpGet]
-        public JsonResult GetDropdownData()
+        public JsonResult GetDropdownData(bool includeAuthors = true)
         {
-            var result = _bookBusiness.GetDropdownData();
+            var result = _bookBusiness.GetDropdownData(includeAuthors);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
@@ -49,18 +52,20 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpPost]
-        public JsonResult Insert(string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, string txt_AuthorIds = null)
+        public JsonResult Insert(string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, string txt_AuthorIds = null, decimal? coverPrice = null)
         {
+            if (!ModelState.IsValid) return Json(new { ErrCode = 0, ErrDesc = "Dữ liệu sách không hợp lệ." });
             var authorIds = ParseIds(txt_AuthorIds);
-            var result = _bookBusiness.Create(txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, authorIds);
+            var result = _bookBusiness.Create(txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, authorIds, coverPrice);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]
-        public JsonResult Update(long txt_BookId, string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, bool chk_IsDeleted = false, string txt_AuthorIds = null)
+        public JsonResult Update(long txt_BookId, string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, bool chk_IsDeleted = false, string txt_AuthorIds = null, decimal? coverPrice = null, int? originalStock = null)
         {
+            if (!ModelState.IsValid) return Json(new { ErrCode = 0, ErrDesc = "Dữ liệu sách không hợp lệ." });
             var authorIds = ParseIds(txt_AuthorIds);
-            var result = _bookBusiness.Update(txt_BookId, txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, chk_IsDeleted, authorIds);
+            var result = _bookBusiness.Update(txt_BookId, txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, chk_IsDeleted, authorIds, coverPrice, originalStock);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
@@ -69,6 +74,33 @@ namespace webstie_BanSach.Controllers
         {
             var result = _bookBusiness.Delete(id);
             return Json(result, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public JsonResult Upload(System.Web.HttpPostedFileBase cover)
+        {
+            var invalid = new { ErrCode = 0, ErrDesc = "Chọn ảnh PNG hoặc JPEG tối đa 3 MB và 12 triệu điểm ảnh." };
+            if (cover == null || cover.ContentLength <= 0 || cover.ContentLength > 3 * 1024 * 1024)
+                return Json(invalid);
+            try
+            {
+                using (var image = System.Drawing.Image.FromStream(cover.InputStream, false, true))
+                {
+                    var png = image.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Png.Guid;
+                    if ((!png && image.RawFormat.Guid != System.Drawing.Imaging.ImageFormat.Jpeg.Guid)
+                        || (long)image.Width * image.Height > 12000000) return Json(invalid);
+                    const string folder = "~/Content/covers/";
+                    System.IO.Directory.CreateDirectory(Server.MapPath(folder));
+                    var path = folder + Guid.NewGuid().ToString("N") + (png ? ".png" : ".jpg");
+                    image.Save(Server.MapPath(path), png ? System.Drawing.Imaging.ImageFormat.Png : System.Drawing.Imaging.ImageFormat.Jpeg);
+                    return Json(new { ErrCode = 1, Data = Url.Content(path) });
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is OutOfMemoryException ||
+                ex is System.IO.IOException || ex is System.Runtime.InteropServices.ExternalException || ex is UnauthorizedAccessException)
+            {
+                return Json(invalid);
+            }
         }
 
         private List<int> ParseIds(string raw)

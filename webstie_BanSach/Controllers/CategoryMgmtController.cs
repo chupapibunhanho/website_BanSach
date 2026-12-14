@@ -21,6 +21,8 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult UpdateCategory(int? id)
         {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("CategoryList");
+
             ViewBag.CategoryId = id;
             return View();
         }

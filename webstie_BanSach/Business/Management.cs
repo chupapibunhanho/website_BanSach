@@ -53,6 +53,13 @@ namespace webstie_BanSach.Business
                     {
                         model.From = Month(query["from"]);
                         model.To = Month(query["to"]);
+                        if ((!String.IsNullOrEmpty(query["from"]) && model.From == null) ||
+                            (!String.IsNullOrEmpty(query["to"]) && model.To == null) ||
+                            (model.From != null && model.To != null && String.CompareOrdinal(model.From, model.To) > 0))
+                        {
+                            ViewBag.FilterError = "Khoảng tháng không hợp lệ. Vui lòng kiểm tra tháng bắt đầu và kết thúc.";
+                            where += " AND 1=0";
+                        }
                         if (model.From != null) filter("Code>=?", model.From);
                         if (model.To != null) filter("Code<=?", model.To);
                         if (model.Keyword.Length > 0) filter("CHARINDEX(?,Code)>0", model.Keyword);

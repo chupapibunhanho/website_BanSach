@@ -65,9 +65,9 @@ namespace webstie_BanSach.Business
             var result = new FunctResult<DashboardDto>();
             try
             {
-                var todayUtc = DateTime.UtcNow.Date;
+                var todayUtc = DateTime.UtcNow.AddHours(7).Date.AddHours(-7);
                 DateTime fromUtc;
-                DateTime? toUtcExclusive = null;
+                DateTime? toUtcExclusive = todayUtc.AddDays(1);
                 switch ((range ?? "30").Trim().ToLower())
                 {
                     case "today":
@@ -128,7 +128,7 @@ namespace webstie_BanSach.Business
                         OrderId = o.OrderId,
                         OrderCode = o.OrderCode,
                         BuyerName = o.BuyerName,
-                        CreatedAt = o.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+                        CreatedAt = o.CreatedAtUtc.AddHours(7).ToString("dd/MM/yyyy HH:mm"),
                         GrandTotal = o.GrandTotal ?? 0m,
                         Status = o.StatusCode
                     }).ToList();
@@ -152,42 +152,29 @@ namespace webstie_BanSach.Business
                         Percent = maxCat > 0 ? (int)Math.Round(x.Value * 100.0 / maxCat) : 0
                     }).ToList();
 
-                    var topBookStats = (from oi in db.OrderItems
-                                        join o in completed on oi.OrderId equals o.OrderId
-                                        join b in db.Books on oi.BookId equals b.BookId
-                                        where !b.IsDeleted
-                                        group oi by new { b.BookId, b.Title, b.CoverUrl, b.Price } into g
-                                        select new
-                                        {
-                                            g.Key.BookId,
-                                            g.Key.Title,
-                                            g.Key.CoverUrl,
-                                            g.Key.Price,
-                                            Sold = g.Sum(x => x.Quantity)
-                                        })
-                                        .OrderByDescending(x => x.Sold)
-                                        .Take(10)
-                                        .ToList();
-
-                    var topBookIds = topBookStats.Select(x => x.BookId).ToList();
-                    var authorMap = (from ba in db.BookAuthors
-                                     join a in db.Authors on ba.AuthorId equals a.AuthorId
-                                     where topBookIds.Contains(ba.BookId)
-                                     group a.AuthorName by ba.BookId into g
-                                     select new { BookId = g.Key, AuthorName = g.OrderBy(n => n).FirstOrDefault() })
-                                     .ToDictionary(x => x.BookId, x => x.AuthorName);
-
-                    var maxSold = topBookStats.Any() ? topBookStats.Max(x => x.Sold) : 0;
-                    var topBooks = topBookStats.Select(x => new TopBookDto
-                    {
-                        BookId = x.BookId,
-                        Title = x.Title,
-                        AuthorName = authorMap.ContainsKey(x.BookId) ? authorMap[x.BookId] : "",
-                        CoverUrl = x.CoverUrl,
-                        Price = x.Price,
-                        Sold = x.Sold,
-                        Percent = maxSold > 0 ? (int)Math.Round(x.Sold * 100.0 / maxSold) : 0
-                    }).ToList();
+                    // Aggregate before looking up authors so a co-authored book is counted only once.
+                    const string topSql = @"
+                        WITH Sales AS (
+                            SELECT TOP (10) i.BookId, SUM(i.Quantity) AS Sold
+                            FROM OrderItems i
+                            JOIN Orders o ON o.OrderId = i.OrderId
+                            JOIN Books b ON b.BookId = i.BookId
+                            WHERE o.StatusCode = 'COMPLETED' AND b.IsDeleted = 0
+                              AND o.CreatedAtUtc >= {0} AND o.CreatedAtUtc < {1}
+                            GROUP BY i.BookId
+                            ORDER BY Sold DESC, i.BookId
+                        )
+                        SELECT s.BookId, b.Title, b.Price, b.CoverUrl, s.Sold,
+                            COALESCE((SELECT MIN(a.AuthorName) FROM BookAuthors ba
+                                      JOIN Authors a ON a.AuthorId = ba.AuthorId
+                                      WHERE ba.BookId = s.BookId), N'') AS AuthorName
+                        FROM Sales s JOIN Books b ON s.BookId = b.BookId
+                        ORDER BY s.Sold DESC, s.BookId";
+                    var topBooks = db.ExecuteQuery<TopBookDto>(topSql, fromUtc,
+                        toUtcExclusive ?? DateTime.MaxValue.Date).ToList();
+                    var maxSold = topBooks.FirstOrDefault()?.Sold ?? 0;
+                    foreach (var book in topBooks)
+                        book.Percent = maxSold > 0 ? (int)Math.Round(book.Sold * 100.0 / maxSold) : 0;
 
                     int threshold;
                     if (!int.TryParse(System.Configuration.ConfigurationManager.AppSettings["LowStockThreshold"], out threshold) || threshold < 1) threshold = 15;
@@ -220,8 +207,9 @@ namespace webstie_BanSach.Business
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("Dashboard {0}", ex.GetType().Name);
                 result.ErrCode = -1;
-                result.ErrDesc = "Lỗi khi tải dashboard: " + ex.Message;
+                result.ErrDesc = "Lỗi khi tải dashboard. Vui lòng tải lại và thử lại.";
                 result.Data = null;
             }
             return result;

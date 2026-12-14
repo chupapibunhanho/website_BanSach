@@ -1,4 +1,5 @@
-﻿@{
+﻿@model webstie_BanSach.Business.BookMgmt_ctrl.BookDropdownDataDto
+@{
     ViewBag.Title = "Danh sách sách";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
@@ -18,10 +19,22 @@
                         <input id="txtKeyword" type="text" class="form-control" placeholder="Tìm ISBN, tên, danh mục, NXB..." />
                     </div>
                     <div class="col-md-2">
-                        <select id="ddlCategory" class="form-select"><option value="">Tất cả danh mục</option></select>
+                        <select id="ddlCategory" class="form-select"><option value="">Tất cả danh mục</option>
+                            @if (Model != null) {
+                                foreach (var option in Model.Categories) {
+                                    <option value="@option.Id">@option.Name</option>
+                                }
+                            }
+                        </select>
                     </div>
                     <div class="col-md-2">
-                        <select id="ddlPublisher" class="form-select"><option value="">Tất cả NXB</option></select>
+                        <select id="ddlPublisher" class="form-select"><option value="">Tất cả NXB</option>
+                            @if (Model != null) {
+                                foreach (var option in Model.Publishers) {
+                                    <option value="@option.Id">@option.Name</option>
+                                }
+                            }
+                        </select>
                     </div>
                     <div class="col-md-2">
                         <select id="ddlStatus" class="form-select">
@@ -82,21 +95,9 @@
     function formatPrice(v) { return Number(v || 0).toLocaleString('vi-VN'); }
     function updateSortIndicators(){ $('th.sortable').removeClass('active').each(function(){ var col=$(this).data('sort'), ind=$(this).find('.sort-indicator'); if(col===sortBy){$(this).addClass('active'); ind.text(sortDir==='asc'?'▲':'▼');} else {ind.text('↕');} }); }
 
-    function loadDropdowns() {
-        $.get('@Url.Action("GetDropdownData","BookMgmt")', function (res) {
-            console.log('[BookMgmt] GetDropdownData response:', res);
-            if (!res || res.ErrCode !== 1 || !res.Data) return;
-            (res.Data.Categories || []).forEach(function (c) { $('#ddlCategory').append('<option value="' + c.Id + '">' + escapeHtml(c.Name) + '</option>'); });
-            (res.Data.Publishers || []).forEach(function (p) { $('#ddlPublisher').append('<option value="' + p.Id + '">' + escapeHtml(p.Name) + '</option>'); });
-        }).fail(function (xhr, status, error) {
-            console.error('[BookMgmt] GetDropdownData error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-        });
-    }
-
     function loadData(page) {
         currentPage = page || 1;
-        $('#bookTableBody').html('<tr><td colspan="11" class="text-center text-muted">Đang tải dữ liệu...</td></tr>');
-        $.ajax({
+        loadAdminTable('#bookTableBody', {
             url: '@Url.Action("GetBookList","BookMgmt")',
             type: 'POST',
             data: {
@@ -109,7 +110,7 @@
                 sortDir: sortDir
             },
             success: function (res) {
-                console.log('[BookMgmt] GetBookList response:', res);
+
                 if (!res || res.ErrCode !== 1 || !res.Data) {
                     var errText = (res && res.ErrDesc ? res.ErrDesc : 'Không thể tải dữ liệu') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');
                     $('#bookTableBody').html('<tr><td colspan="11" class="text-center text-danger">' + escapeHtml(errText) + '</td></tr>');
@@ -133,7 +134,7 @@
             var badge = item.IsDeleted ? '<span class="badge text-bg-secondary">Đã xóa</span>'
                 : (item.Active ? '<span class="badge text-bg-success">Đang bán</span>' : '<span class="badge text-bg-warning">Ngừng bán</span>');
             var delBtn = item.IsDeleted ? '' : '<button type="button" class="btn btn-sm btn-outline-danger btn-delete" data-id="' + item.BookId + '" data-name="' + escapeHtml(item.Title) + '">Xóa</button>';
-            var cover = item.CoverUrl ? '<img src="' + escapeHtml(item.CoverUrl) + '" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:4px;" class="border" />'
+            var cover = item.CoverUrl ? '<img loading="lazy" decoding="async" src="' + escapeHtml(item.CoverUrl) + '" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:4px;" class="border" />'
                 : '<div class="border bg-light d-flex align-items-center justify-content-center text-muted" style="width:40px;height:56px;border-radius:4px;"><i class="bi bi-image"></i></div>';
             rows.push('<tr>' +
                 '<td>' + item.BookId + '</td>' +
@@ -188,7 +189,7 @@
         });
     });
 
-    loadDropdowns();
+
     updateSortIndicators();
     loadData(1);
 })();

@@ -15,12 +15,16 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult OrderDetail(long? id)
         {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("OrderList");
+
             ViewBag.OrderId = id;
             return View();
         }
 
         public ActionResult UpdateOrder(long? id)
         {
+            if (!id.HasValue || id.Value <= 0) return RedirectToAction("OrderList");
+
             ViewBag.OrderId = id;
             return View();
         }
@@ -47,9 +51,9 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpPost]
-        public JsonResult Update(long txt_OrderId, string txt_StatusCode, string txt_PaymentStatusCode, int? txt_PaymentMethodId, string txt_CarrierName, string txt_TrackingNumber, string txt_ShipmentStatusCode)
+        public JsonResult Update(long txt_OrderId, string txt_StatusCode, string expectedStatus, string txt_CarrierName, string txt_TrackingNumber, string reason)
         {
-            var result = _biz.Update(txt_OrderId, txt_StatusCode, txt_PaymentStatusCode, txt_PaymentMethodId, txt_CarrierName, txt_TrackingNumber, txt_ShipmentStatusCode);
+            var result = _biz.Update(txt_OrderId, expectedStatus, txt_StatusCode, txt_CarrierName, txt_TrackingNumber, reason);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
     }

@@ -15,26 +15,16 @@
     <meta name="supported-color-schemes" content="light dark" />
     @*<link rel="preload" href="~/Content/adminlte.css" as="style" />*@
     <!--end::Accessibility Features-->
-    <!--begin::Fonts-->
-    <!-- Google Fonts alternative for Source Sans 3 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet" />
-    <!--end::Fonts-->
-    <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/styles/overlayscrollbars.min.css"
-          crossorigin="anonymous" />
-    <!--end::Third Party Plugin(OverlayScrollbars)-->
-    <!--begin::Third Party Plugin(Bootstrap Icons)-->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-          crossorigin="anonymous" />
-    <!--end::Third Party Plugin(Bootstrap Icons)-->
-    <!--begin::Required Plugin(AdminLTE)-->
-    <link rel="stylesheet" href="~/Content/adminlte.css" />
-    <!--end::Required Plugin(AdminLTE)-->
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/Content/adminlte.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
+          media="print" onload="this.media='all'" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap"
+          media="print" onload="this.media='all'" />
+    <style>
+        .sidebar-wrapper { overflow-y: auto; scrollbar-width: thin; }
+        .app-main tbody { transition: opacity .15s; }
+        .app-main tbody.is-loading { opacity: .55; }
+    </style>
 </head>
 
 <!--begin::Body-->
@@ -389,36 +379,28 @@
     <!--begin::Script-->
     <script src="~/Scripts/jquery-3.7.0.min.js"></script>
 
-    <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js"
-            crossorigin="anonymous"></script>
-    <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    @Html.Raw("<script src=\"https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js\" crossorigin=\"anonymous\"></script>")
-    <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.min.js"
-            crossorigin="anonymous"></script>
-    <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="~/Scripts/adminlte.js"></script>
-    <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
+    <script src="~/Scripts/bootstrap.bundle.min.js"></script>
+    <script src="~/Scripts/adminlte.min.js"></script>
     <script>
-                const SELECTOR_SIDEBAR_WRAPPER = '.sidebar-wrapper';
-                const Default = {
-                    scrollbarTheme: 'os-theme-light',
-                    scrollbarAutoHide: 'leave',
-                    scrollbarClickScroll: true,
-                };
-                document.addEventListener('DOMContentLoaded', function () {
-                    const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-                    if (sidebarWrapper && OverlayScrollbarsGlobal?.OverlayScrollbars !== undefined) {
-                        OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                            scrollbars: {
-                                theme: Default.scrollbarTheme,
-                                autoHide: Default.scrollbarAutoHide,
-                                clickScroll: Default.scrollbarClickScroll,
-                            },
-                        });
-                    }
-                });
+        // Only replace pending reads for the same table. Writes use their own requests.
+        function loadAdminTable(selector, options) {
+            const table = $(selector);
+            const previous = table.data('pendingRead');
+            if (previous) previous.abort();
+            const handleError = options.error;
+            options.error = function(xhr, status, error) {
+                if (status !== 'abort' && handleError) handleError(xhr, status, error);
+            };
+            table.attr('aria-busy', 'true');
+            const timer = setTimeout(() => table.addClass('is-loading'), 180);
+            const request = $.ajax(options);
+            table.data('pendingRead', request);
+            request.always(function() {
+                clearTimeout(timer);
+                if (table.data('pendingRead') === request)
+                    table.removeData('pendingRead').removeClass('is-loading').attr('aria-busy', 'false');
+            });
+        }
     </script>
     <script>
                 $(function () {
@@ -466,7 +448,6 @@
                 }
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
         $.ajaxPrefilter(function(options) {
             if(options.crossDomain || options.type.toUpperCase() !== "POST") return;

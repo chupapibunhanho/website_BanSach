@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
@@ -11,7 +11,8 @@ namespace webstie_BanSach.Services {
     }
     public sealed class OrderDetailModel {
         public long OrderId {get;set;} public string Code {get;set;} public string Status {get;set;} public string PaymentStatus {get;set;} public string PaymentName {get;set;} public string PaymentCode {get;set;} public bool HasPayment {get;set;}
-        public bool CanCancel {get{return Status=="PENDING" && PaymentStatus=="UNPAID" && string.Equals(PaymentCode,"COD",StringComparison.OrdinalIgnoreCase) && !HasPayment;}}
+        public bool InventoryRecorded {get;set;}
+        public bool CanCancel {get{return InventoryRecorded && Status=="PENDING" && PaymentStatus=="UNPAID" && string.Equals(PaymentCode,"COD",StringComparison.OrdinalIgnoreCase) && !HasPayment;}}
         public string Name {get;set;} public string Email {get;set;} public string Phone {get;set;} public string Address {get;set;} public string Voucher {get;set;}
         public DateTime Created {get;set;} public DateTime? Shipped {get;set;} public DateTime? Delivered {get;set;} public DateTime? Completed {get;set;}
         public decimal Subtotal {get;set;} public decimal Discount {get;set;} public decimal Shipping {get;set;} public decimal? Total {get;set;}
@@ -28,6 +29,8 @@ namespace webstie_BanSach.Services {
                         Name=o.BuyerName,Email=o.BuyerEmail,Phone=o.BuyerPhone,Address=o.ShipAddress,Created=o.CreatedAtUtc,Shipped=o.ShippedAtUtc,Delivered=o.DeliveredAtUtc,Completed=o.CompletedAtUtc,
                         Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,Total=o.GrandTotal }).SingleOrDefault();
                 if(order==null) return null;
+                order.Status=order.Status.ToUpperInvariant();
+                order.InventoryRecorded=OrderLedger.HasDebit(db,order.OrderId);
                 order.Voucher=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId where r.OrderId==id && r.UserId==userId select c.Code).FirstOrDefault();
                 var rows=(from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty()
                           where o.UserId==userId && o.OrderId==id orderby i.OrderItemId
