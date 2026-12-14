@@ -58,7 +58,7 @@
                 <!--begin::End Navbar Links-->
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <form method="post" action="@Url.Action("LogOut","AccountManagement")" id="adminLogout" onsubmit="return confirm('Bạn muốn đăng xuất?')">
+                        <form method="post" action="@Url.Action("Logout","Account")" id="adminLogout" onsubmit="return confirm('Bạn muốn đăng xuất?')">
                             @Html.AntiForgeryToken()
                             <div class="d-flex align-items-center border rounded-pill bg-body-tertiary p-1 gap-2">
                                 <span class="d-flex align-items-center gap-2 ps-1 pe-1">
@@ -388,6 +388,7 @@
     <!--end::App Wrapper-->
     <!--begin::Script-->
     <script src="~/Scripts/jquery-3.7.0.min.js"></script>
+
     <!--begin::Third Party Plugin(OverlayScrollbars)-->
     <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js"
             crossorigin="anonymous"></script>
@@ -473,7 +474,7 @@
             if(options.data instanceof FormData) options.data.set("__RequestVerificationToken",t);
             else options.data = (options.data ? options.data + "&" : "") + "__RequestVerificationToken=" + encodeURIComponent(t);
         });
-        $(document).ajaxError(function(_,xhr){ if(xhr.status===403) location.replace('@Url.Action("Login","AccountManagement",new { expired = true })'); });
+        $(document).ajaxError(function(_,xhr){ if(xhr.status===401) location.replace('@Url.Action("Login","Account")'); });
     </script>
     @RenderSection("scripts", required: false)
     <!--end::Script-->

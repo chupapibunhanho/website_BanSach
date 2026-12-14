@@ -27,6 +27,7 @@ namespace webstie_BanSach.Business
         public int Total, PageNumber, PageCount;
     }
 
+    [webstie_BanSach.Controllers.AdminAccess]
     public abstract class ManagementBase : Controller
     {
         protected ActionResult Page(string title, string list, string sql, string entity = null, long? id = null)

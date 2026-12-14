@@ -1,0 +1,7 @@
+@{ Layout = null; }
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Đăng ký thành công - Nhà Sách Online</title><link rel="stylesheet" href="@Url.Content("~/Content/login.css")?v=auth-links-20261210"/><link rel="stylesheet" href="@Url.Content("~/Content/register.css")"/></head><body>
+<main class="login-shell register-shell">@Html.Partial("_AuthWelcome")<section class="login-panel"><div class="login-form-wrap">
+@Html.Partial("_RegistrationStepper", 3)
+<div class="reg-success" aria-hidden="true">✓</div><h2>Đăng ký thành công!</h2><p>Chào mừng <strong>@ViewBag.Name</strong> đến với Nhà Sách Online.</p><p>Email <strong>@ViewBag.MaskedEmail</strong> đã được xác thực.</p>
+<a class="login-submit reg-action" href="@Url.Action("Login", "Account")">Đăng nhập ngay</a><p><a class="auth-text-link" href="@Url.Action("Index", "Home")">Quay về trang chủ</a></p><p class="reg-note">Chuyển đến đăng nhập sau <span id="success-seconds">10</span> giây.</p>
+</div></section></main><script src="@Url.Content("~/Scripts/registration-success.js")" defer></script></body></html>

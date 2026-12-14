@@ -1,0 +1,37 @@
+@model webstie_BanSach.Services.OrderHistoryPage
+@using webstie_BanSach.Services
+@{ ViewBag.Title="Đơn hàng của tôi"; ViewBag.CancelOrigin="list"; ViewBag.CancelQuery=Model.Query; ViewBag.CancelStatus=Model.Status; ViewBag.CancelPeriod=Model.Period; ViewBag.CancelSort=Model.Sort; ViewBag.CancelPage=Model.Page; var vi=System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); }
+@section styles { <link rel="stylesheet" href="@Url.Content("~/Content/account-profile.css")?v=1" /><link rel="stylesheet" href="@Url.Content("~/Content/account-orders.css")?v=cancel-20261211" /> }
+<div class="profile-page order-history">
+    @Html.Partial("_AccountSidebar")
+    <section class="profile-card order-content">
+        <nav aria-label="Đường dẫn"><a class="order-link" href="@Url.Action("Index","Home")">Trang chủ</a> / Đơn hàng của tôi</nav>
+        <h1>Đơn hàng của tôi</h1><p>Theo dõi các đơn hàng của tài khoản của bạn.</p>
+        @if(TempData["CancelNotice"]!=null){<p role="status" class="order-cancel-success">@TempData["CancelNotice"]</p>} @if(TempData["CancelError"]!=null){<p role="alert" class="order-cancel-error">@TempData["CancelError"]</p>}
+        <div class="order-stats" aria-label="Thống kê toàn bộ lịch sử"><div><strong>@Model.Total</strong><span>Tổng đơn</span></div><div><strong>@Model.Processing</strong><span>Đang xử lý</span></div><div><strong>@Model.Shipping</strong><span>Đang giao</span></div><div><strong>@Model.Completed</strong><span>Hoàn thành</span></div><div><strong>@Model.Cancelled</strong><span>Đã hủy</span></div></div>
+        <form method="get" action="@Url.Action("Index","OrderHistory")" class="order-filters">
+            <label>Tìm kiếm<input type="search" name="q" maxlength="100" value="@Model.Query" placeholder="Mã đơn, tên sách hoặc ISBN" /></label>
+            <label>Trạng thái<select name="status"><option value="all" @(Model.Status=="all"?"selected":"")>Tất cả</option><option value="pending" @(Model.Status=="pending"?"selected":"")>Chờ xác nhận</option><option value="preparing" @(Model.Status=="preparing"?"selected":"")>Đang chuẩn bị</option><option value="shipping" @(Model.Status=="shipping"?"selected":"")>Đang giao</option><option value="completed" @(Model.Status=="completed"?"selected":"")>Hoàn thành</option><option value="cancelled" @(Model.Status=="cancelled"?"selected":"")>Đã hủy</option><option value="returned" @(Model.Status=="returned"?"selected":"")>Đã trả hàng</option></select></label>
+            <label>Thời gian<select name="period"><option value="all" @(Model.Period=="all"?"selected":"")>Tất cả thời gian</option><option value="7" @(Model.Period=="7"?"selected":"")>7 ngày gần đây</option><option value="30" @(Model.Period=="30"?"selected":"")>30 ngày gần đây</option><option value="3m" @(Model.Period=="3m"?"selected":"")>3 tháng gần đây</option></select></label>
+            <label>Sắp xếp<select name="sort"><option value="new" @(Model.Sort=="new"?"selected":"")>Mới nhất</option><option value="old" @(Model.Sort=="old"?"selected":"")>Cũ nhất</option><option value="high" @(Model.Sort=="high"?"selected":"")>Tổng tiền cao nhất</option><option value="low" @(Model.Sort=="low"?"selected":"")>Tổng tiền thấp nhất</option></select></label>
+            <button class="profile-primary" type="submit">Tìm đơn hàng</button><a class="order-link" href="@Url.Action("Index","OrderHistory")">Xóa bộ lọc</a>
+        </form>
+        <p>@Model.Matches đơn phù hợp · thống kê phía trên tính trên toàn bộ lịch sử</p>
+        @if(Model.Orders.Count==0) { <div class="order-empty"><i class="bi bi-bag" aria-hidden="true"></i>@if(Model.Total==0){<h2>Bạn chưa có đơn hàng nào</h2><p>Khám phá những cuốn sách dành cho bạn.</p><a class="profile-primary" href="@Url.Action("Index","Book")">Khám phá sách</a>}else{<h2>Không tìm thấy đơn hàng phù hợp</h2><a class="order-link" href="@Url.Action("Index","OrderHistory")">Xóa bộ lọc</a>}</div> }
+        @foreach(var order in Model.Orders) {
+            <article class="order-card"><header><div><strong>Mã đơn: @order.OrderCode</strong><span>Đặt lúc @order.CreatedAtUtc.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</span></div><span class="order-badge">@OrderHistoryLabels.Order(order.StatusCode)</span></header>
+            <div class="order-items">@foreach(var item in order.Items) { <div class="order-item"><img src="@(String.IsNullOrWhiteSpace(item.CoverUrl)?Url.Content("~/Content/Images/default-book.jpg"):Url.Content(item.CoverUrl))" alt="" width="60" height="80" loading="lazy" /><div><strong>@(String.IsNullOrWhiteSpace(item.Title)?"Sách không còn thông tin":item.Title)</strong><span>Số lượng: @item.Quantity · Đơn giá: @item.UnitPrice.ToString("#,##0.##",vi) ₫</span>@if(order.StatusCode=="COMPLETED" && item.BookAvailable){<a class="order-link" href="@Url.Action("Write","Review",new{id=item.BookId})">@(item.Reviewed?"Đã đánh giá":"Đánh giá sản phẩm")</a>}</div><span class="order-money">@((item.UnitPrice*item.Quantity).ToString("#,##0.##",vi)) ₫</span></div> }</div>
+            <footer><p>Thanh toán: @(String.IsNullOrWhiteSpace(order.PaymentName)?"Chưa có thông tin":order.PaymentName) · @OrderHistoryLabels.Payment(order.PaymentStatusCode)</p><p><strong>Tổng đơn: <span class="order-money">@((order.GrandTotal ?? (order.Subtotal-order.Discount+order.Shipping)).ToString("#,##0.##",vi)) ₫</span></strong></p>
+            <a class="order-link" href="@Url.Action("Details",new {id=order.OrderId})">Xem chi tiết</a>@if(order.CanCancel){<button type="button" class="order-cancel-button" data-cancel-order="@order.OrderId" data-order-code="@order.OrderCode">Hủy đơn hàng</button>}<details><summary>Xem tóm tắt đơn hàng</summary><p>Tiền sản phẩm: @order.Subtotal.ToString("#,##0.##",vi) ₫</p><p>Giảm giá: @order.Discount.ToString("#,##0.##",vi) ₫</p><p>Phí vận chuyển: @order.Shipping.ToString("#,##0.##",vi) ₫</p></details></footer></article>
+        }
+        @if(Model.Pages>1) { <nav class="order-pagination" aria-label="Phân trang đơn hàng">
+            @if(Model.Page>1){<a class="order-link" href="@Url.Action("Index",new {q=Model.Query,status=Model.Status,period=Model.Period,sort=Model.Sort,page=1})">Đầu</a><a class="order-link" href="@Url.Action("Index",new {q=Model.Query,status=Model.Status,period=Model.Period,sort=Model.Sort,page=Model.Page-1})">Trước</a>}
+            @if(Model.Page>3){<span>…</span>}
+            @for(var number=Math.Max(1,Model.Page-2);number<=Math.Min(Model.Pages,Model.Page+2);number++) { if(number==Model.Page){<strong aria-current="page">@number</strong>}else{<a class="order-link" href="@Url.Action("Index",new {q=Model.Query,status=Model.Status,period=Model.Period,sort=Model.Sort,page=number})">@number</a>} }
+            @if(Model.Page+2<Model.Pages){<span>…</span>}
+            @if(Model.Page<Model.Pages){<a class="order-link" href="@Url.Action("Index",new {q=Model.Query,status=Model.Status,period=Model.Period,sort=Model.Sort,page=Model.Page+1})">Sau</a><a class="order-link" href="@Url.Action("Index",new {q=Model.Query,status=Model.Status,period=Model.Period,sort=Model.Sort,page=Model.Pages})">Cuối</a>}
+        </nav> }
+    </section>
+</div>
+@Html.Partial("_CancelOrderModal")
+@section scripts { <script src="@Url.Content("~/Scripts/order-cancel.js")?v=20261211"></script> }

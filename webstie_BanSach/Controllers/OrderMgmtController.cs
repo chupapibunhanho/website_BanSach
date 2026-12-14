@@ -3,6 +3,7 @@ using webstie_BanSach.Business;
 
 namespace webstie_BanSach.Controllers
 {
+    [AdminAccess]
     public class OrderMgmtController : Controller
     {
         private readonly OrderMgmt_ctrl _biz = new OrderMgmt_ctrl();
