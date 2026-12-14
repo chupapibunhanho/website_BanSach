@@ -22,175 +22,71 @@
 </div>
 <div class="app-content">
 <div class="container-fluid">
-    @if (ViewBag.FilterError != null) { <div role="alert" class="alert alert-warning">@ViewBag.FilterError</div> }
     <div id="problem" role="alert" class="alert alert-danger" hidden></div>
     @if (customer && TempData["CustomerHint"] != null) {
         <p class="alert alert-info">@TempData["CustomerHint"]</p>
     }
     @if (item != null) {
-        <form class="card card-body shadow-sm manage" style="max-width:620px" method="post" action="@Url.Action("Save")">
+        <form class="card card-body shadow-sm manage" data-info="@Url.Action("GetInfo")" hidden="@(item.Id > 0)" style="max-width:620px" method="post" action="@Url.Action("Save")">
             <h2 class="h5 mb-3">@(item.Id == 0 ? "Thêm mới" : "Cập nhật")</h2>
             <input type="hidden" name="id" value="@item.Id" />
             <label class="mb-3">@first
                 <input class="form-control" name="code" value="@item.Code" maxlength="@(coupon ? 30 : 32)" readonly="@(item.Id != 0 && (!coupon || item.Used > 0))" required />
             </label>
-            @if (coupon) {
-                <label class="mb-3">Loại giảm
-                    <select class="form-select" name="label">
-                        <option value="PERCENT">Phần trăm</option>
-                        <option value="AMOUNT" selected="@(item.Label == "AMOUNT")">Số tiền (đ)</option>
-                    </select>
-                </label>
-                <label class="mb-3">Mức giảm
-                    <input class="form-control" name="amount" type="number" step="0.01" min="0.01" required value="@item.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-                </label>
-                <label class="mb-3">Số lượt tối đa (đã dùng @item.Used)
-                    <input class="form-control" name="limit" type="number" min="@item.Used" value="@item.Limit" placeholder="Để trống nếu không giới hạn" />
-                </label>
-            } else {
-                <label class="mb-3">@second<input class="form-control" name="label" maxlength="100" value="@item.Label" required /></label>
-            }
+            @Html.Partial("_Fields", item)
             <label class="mb-3"><input type="checkbox" name="active" value="true" checked="@item.Active" /> Hoạt động</label>
             <input type="hidden" name="active" value="false" />
             <button class="btn btn-primary">Lưu</button>
         </form>
     } else {
         <div class="card"><div class="card-body">
-        <form class="mb-3" method="get" action="@Url.Action(Model.ListAction)" id="filters">
+        <form class="mb-3" method="get" action="@Url.Action(Model.ListAction)" id="filters" data-list="@Url.Action("GetList")" data-save="@(review ? Url.Action("Save") : null)"
+              data-delete="@(customer ? Url.Action("Delete") : null)" data-detail="@(customer ? Url.Action("CustomerDetail") : null)"
+              data-edit="@(customer ? Url.Action("UpdateCustomer") : Model.EditAction == null ? null : Url.Action(Model.EditAction))">
             <div class="row g-2 align-items-end">
                 <label class="@(customer || Model.ListAction == "PaymentMethodList" ? "col-md-5" : "col-lg-4")"><span class="visually-hidden">Từ khóa</span>
-                    <input class="form-control" type="search" name="q" maxlength="150" value="@Model.Keyword"
+                    <input class="form-control" type="search" name="q" maxlength="150"
                            placeholder="@(customer ? "Họ tên, email hoặc ID" : coupon ? "Mã giảm giá hoặc ID" : review ? "Sách, người đánh giá, nội dung" : revenue ? "Năm hoặc tháng, ví dụ 2026-12" : "Mã hoặc tên phương thức")" />
                 </label>
                 @if (revenue) {
-                    <label class="col-sm-6 col-lg-auto">Từ tháng
-                        <input class="form-control" type="month" name="from" value="@Model.From" max="@Model.To" />
-                    </label>
-                    <label class="col-sm-6 col-lg-auto">Đến tháng
-                        <input class="form-control" type="month" name="to" value="@Model.To" min="@Model.From" />
-                    </label>
+                    @Html.Partial("_MonthFilter")
                 } else {
                     <label class="@(coupon || review ? "col-lg-2" : "col-md-3")"><span class="visually-hidden">Trạng thái</span>
                         <select class="form-select" name="status">
                             <option value="">Tất cả trạng thái</option>
-                            <option value="1" selected="@(Model.Status == "1")">@(review ? "Đã duyệt" : "Hoạt động")</option>
-                            <option value="0" selected="@(Model.Status == "0")">@(review ? "Đang ẩn" : customer ? "Đã vô hiệu hóa" : "Tạm khóa")</option>
+                            <option value="1">@(review ? "Đã duyệt" : "Hoạt động")</option>
+                            <option value="0">@(review ? "Đang ẩn" : customer ? "Đã vô hiệu hóa" : "Tạm khóa")</option>
                         </select>
                     </label>
                     if (coupon || review) {
-                        <label class="col-lg-2"><span class="visually-hidden">@(review ? "Số sao" : "Loại giảm")</span>
-                            <select class="form-select" name="kind">
-                                <option value="">@(review ? "Tất cả số sao" : "Tất cả loại giảm")</option>
-                                @if (coupon) {
-                                    <option value="PERCENT" selected="@(Model.Kind == "PERCENT")">Phần trăm</option>
-                                    <option value="AMOUNT" selected="@(Model.Kind == "AMOUNT")">Số tiền</option>
-                                } else {
-                                    for (int n = 5; n >= 1; n--) {
-                                        <option value="@n" selected="@(Model.Kind == n.ToString())">@n sao</option>
-                                    }
-                                }
-                            </select>
-                        </label>
+                        @Html.Partial("_KindFilter")
                     }
                 }
                 <div class="col-md-auto d-flex gap-2">
                     <button class="btn btn-primary">Tìm kiếm</button>
-                    <a class="btn btn-outline-secondary" href="@Url.Action(Model.ListAction)">Làm mới</a>
+                    <a class="btn btn-outline-secondary" id="resetFilters" href="@Url.Action(Model.ListAction)">Làm mới</a>
                 </div>
             </div>
         </form>
         <div class="table-responsive">
         <table class="table table-bordered table-hover align-middle">
             <thead><tr>
-                @if (!revenue) { <th>ID</th> }
-                <th>@first</th><th>@second</th>
-                @if (coupon) { <th>Lượt dùng</th> }
-                @if (revenue) { <th>Doanh thu</th> } else { <th>Trạng thái</th><th>Thao tác</th> }
+                @if (!revenue) { <th data-sort="Id">ID</th> }
+                <th data-sort="Code">@first</th><th data-sort="@(revenue ? "Used" : coupon ? "Amount" : "Label")">@second</th>
+                @if (coupon) { <th data-sort="Used">Lượt dùng</th> }
+                @if (revenue) { <th data-sort="Amount">Doanh thu</th> } else { <th data-sort="Active">Trạng thái</th><th>Thao tác</th> }
             </tr></thead>
-            <tbody>
-            @foreach (var row in Model.Rows) {
-                <tr>
-                @if (!revenue) { <td>@row.Id</td> }
-                <td>@row.Code</td>
-                @if (revenue) {
-                    <td>@row.Used</td><td>@row.Amount.ToString("N0") đ</td>
-                } else {
-                    if (coupon) {
-                        <td>@row.Amount.ToString("#,0.##") @(row.Label == "PERCENT" ? "%" : "đ")</td>
-                        <td>@row.Used / @(row.Limit.HasValue ? row.Limit.ToString() : "∞")</td>
-                    } else { <td class="text-break">@row.Label</td> }
-                    <td><span class="badge @(row.Active ? "text-bg-success" : "text-bg-secondary")">@(review ? (row.Active ? "Đã duyệt" : "Đang ẩn") : (row.Active ? "Hoạt động" : customer ? "Đã vô hiệu hóa" : "Tạm khóa"))</span></td>
-                    <td>
-                    @if (review) {
-                        <form class="manage" method="post" action="@Url.Action("Save")">
-                            <input type="hidden" name="id" value="@row.Id" />
-                            <input type="hidden" name="active" value="@(row.Active ? "false" : "true")" />
-                            <button class="btn btn-outline-primary btn-sm">@(row.Active ? "Ẩn" : "Duyệt")</button>
-                        </form>
-                    } else if (customer) {
-                        <div class="d-flex flex-wrap gap-1">
-                            <a class="btn btn-sm btn-outline-primary" href="@Url.Action("UpdateCustomer", new { id = row.Id })">Cập nhật</a>
-                            <form class="manage disable-customer" method="post" action="@Url.Action("Delete")">
-                                <input type="hidden" name="id" value="@row.Id" />
-                                <button class="btn btn-sm btn-outline-danger" disabled="@(!row.Active)" title="Vô hiệu hóa tài khoản">Xóa</button>
-                            </form>
-                            <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("CustomerDetail", new { id = row.Id })">Xem chi tiết</a>
-                        </div>
-                    } else {
-                        <a class="btn btn-sm btn-outline-primary" href="@Url.Action(Model.EditAction, new { id = row.Id })">Sửa</a>
-                    }
-                    </td>
-                }
-                </tr>
-            }
-            </tbody>
+            <tbody id="adminRows"></tbody>
         </table>
-        @if (Model.Rows.Count == 0) { <p class="text-center p-3">Không tìm thấy kết quả phù hợp.</p> }
         </div>
-        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-3">
-            <div class="text-muted small">Tổng: @Model.Total @(revenue ? "tháng" : Model.Title.ToLower()) | Trang @(Model.PageNumber)/@Model.PageCount</div>
-            <nav aria-label="Phân trang"><ul class="pagination mb-0">
-                @{
-                    int current = Model.PageNumber;
-                    int start = Math.Max(1, Math.Min(current - 2, Model.PageCount - 4));
-                    Func<int, string> link = n => Url.Action(Model.ListAction, new {
-                        page = n, q = Model.Keyword, status = Model.Status, kind = Model.Kind, from = Model.From, to = Model.To
-                    });
-                }
-                <li class="page-item @(current == 1 ? "disabled" : "")"><a class="page-link" href="@(current > 1 ? link(current-1) : null)">Trước</a></li>
-                @for (int n = start; n <= Math.Min(start + 4, Model.PageCount); n++) {
-                    <li class="page-item @(current == n ? "active" : "")"><a class="page-link" href="@link(n)">@n</a></li>
-                }
-                <li class="page-item @(current == Model.PageCount ? "disabled" : "")"><a class="page-link" href="@(current < Model.PageCount ? link(current+1) : null)">Sau</a></li>
-            </ul></nav>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+            <small id="pagingInfo" class="text-muted"></small>
+            <ul class="pagination mb-0 flex-wrap" id="pagination"></ul>
         </div>
         </div></div>
     }
 </div>
 </div>
 @section scripts {
-<script>
-$('#filters input[type=month]').on('input', function(){
-    var fields = this.form.elements;
-    fields.from.max = fields.to.value;
-    fields.to.min = fields.from.value;
-});
-$('.manage').on('submit', function(e){
-    e.preventDefault();
-    if (this.classList.contains('disable-customer') &&
-        !confirm('Vô hiệu hóa tài khoản ' + this.closest('tr').cells[1].textContent + '? Dữ liệu và đơn hàng vẫn được giữ lại.')) return;
-    var button = $(this).find('button').prop('disabled',true);
-    function error(message){
-        $('#problem').text(message).prop('hidden',false);
-        button.prop('disabled',false);
-    }
-    $.post(this.action, $(this).serialize(), function(result){
-        if(result.ErrCode === 1) {
-            if ($('#filters').length) location.reload();
-            else location.assign('@Url.Action(Model.ListAction)');
-        }
-        else error(result.Message);
-    }, 'json').fail(function(){error('Không thể lưu. Vui lòng tải lại trang và thử lại.');});
-});
-</script>
+    <script src="@Url.Content("~/Scripts/Admin/" + Model.Script + ".js")"></script>
 }

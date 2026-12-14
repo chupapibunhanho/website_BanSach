@@ -26,6 +26,8 @@ namespace webstie_BanSach.Business
         {
             public List<OrderListItemDto> Items { get; set; }
             public int CurrentPage { get; set; }
+            public int Page => CurrentPage;
+            public int PageSize => OrderMgmt_ctrl.PageSize;
             public int TotalPages { get; set; }
             public int TotalRecords { get; set; }
         }
@@ -240,7 +242,7 @@ namespace webstie_BanSach.Business
                     result.ErrDesc = "Lấy thông tin đơn hàng thành công";
                     result.Data = new OrderDetailDto
                     {
-                        InventoryRecorded = Services.OrderLedger.HasDebit(db,order.OrderId),
+                        InventoryRecorded = Shared.OrderLedger.HasDebit(db,order.OrderId),
                         OrderId = order.OrderId,
                         OrderCode = order.OrderCode,
                         UserId = order.UserId,
@@ -283,7 +285,8 @@ namespace webstie_BanSach.Business
             {
                 using (var db = new DatabaseDataContext())
                 {
-                    result.Data = db.ExecuteQuery<OptionItemDto>("SELECT MethodId Id, MethodName Name FROM dbo.PaymentMethods WHERE IsActive=1 ORDER BY MethodName").ToList();
+                    result.Data = db.PaymentMethods.Where(m => m.IsActive).OrderBy(m => m.MethodName)
+                        .Select(m => new OptionItemDto { Id = m.MethodId, Name = m.MethodName }).ToList();
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Lấy phương thức thanh toán thành công";
                 }
@@ -342,11 +345,11 @@ namespace webstie_BanSach.Business
                         throw new InvalidOperationException("Số tiền hoặc trạng thái thanh toán chưa khớp. Cần đối soát.");
                     if (next == "CANCELLED")
                     {
-                        Services.OrderLedger.Cancel(db,orderId,previous,reason);
+                        Shared.OrderLedger.Cancel(db,orderId,previous,reason);
                     }
                     else
                     {
-                        if (!Services.OrderLedger.HasDebit(db,orderId))
+                        if (!Shared.OrderLedger.HasDebit(db,orderId))
                             throw new InvalidOperationException("Đơn cũ chưa có bằng chứng trừ kho. Cần đối soát.");
                         if (!collected && (!cod || order.PaymentStatusCode != "UNPAID" || next == "COMPLETED"))
                             throw new InvalidOperationException("Chưa có chứng từ thanh toán đủ tiền.");

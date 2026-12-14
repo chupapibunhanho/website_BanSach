@@ -53,6 +53,9 @@ namespace webstie_BanSach.Business
 
         public class DashboardDto
         {
+            public int RecentTotal { get; set; }
+            public int StockTotal { get; set; }
+            public List<string> Statuses { get; set; }
             public KpiDto Kpi { get; set; }
             public List<RecentOrderDto> RecentOrders { get; set; }
             public List<StatItemDto> TopCategories { get; set; }
@@ -60,7 +63,7 @@ namespace webstie_BanSach.Business
             public List<AlertItemDto> LowStockBooks { get; set; }
         }
 
-        public FunctResult<DashboardDto> GetDashboard(string range)
+        public FunctResult<DashboardDto> GetDashboard(string range, string keyword, string status, int page, int stockPage, string section)
         {
             var result = new FunctResult<DashboardDto>();
             try
@@ -96,22 +99,27 @@ namespace webstie_BanSach.Business
                         ordersInRange = ordersInRange.Where(o => o.CreatedAtUtc < toUtcExclusive.Value);
 
                     var completed = ordersInRange.Where(o => o.StatusCode == "COMPLETED");
-                    const string kpiSql = @"
-                        SELECT (SELECT COUNT(*) FROM Books WHERE IsDeleted=0) AS ProductCount,
-                               COALESCE(SUM(CASE WHEN StatusCode='COMPLETED' THEN GrandTotal END),0) AS Revenue,
-                               COUNT(*) AS OrderCount,
-                               COUNT(DISTINCT UserId) +
-                               COUNT(DISTINCT CASE WHEN UserId IS NULL
-                                   THEN NULLIF(LOWER(LTRIM(RTRIM(BuyerEmail))), '') END) AS CustomerCount
-                        FROM Orders
-                        WHERE CreatedAtUtc >= {0}";
-                    var kpi = toUtcExclusive.HasValue
-                        ? db.ExecuteQuery<KpiDto>(kpiSql + " AND CreatedAtUtc < {1}", fromUtc, toUtcExclusive.Value).Single()
-                        : db.ExecuteQuery<KpiDto>(kpiSql, fromUtc).Single();
+                    db.ObjectTrackingEnabled = false;
+                    var data = new DashboardDto();
+                    result.Data = data;
+                    result.ErrCode = 1;
+                    result.ErrDesc = "OK";
+                    if (section == "stock")
+                    {
+                        LoadStock(db, data, stockPage);
+                        return result;
+                    }
 
-                    var recentRaw = ordersInRange
+                    var filtered = ordersInRange;
+                    if (!string.IsNullOrWhiteSpace(keyword))
+                        filtered = filtered.Where(o => o.OrderCode.Contains(keyword) || o.BuyerName.Contains(keyword));
+                    if (!string.IsNullOrEmpty(status)) filtered = filtered.Where(o => o.StatusCode == status);
+                    data.RecentTotal = filtered.Count();
+                    page = Math.Max(1, Math.Min(page, (data.RecentTotal + 9) / 10));
+                    var recentRaw = filtered
                         .OrderByDescending(o => o.CreatedAtUtc)
                         .ThenByDescending(o => o.OrderId)
+                        .Skip((page - 1) * 10).Take(10)
                         .Select(o => new
                         {
                             o.OrderId,
@@ -123,7 +131,7 @@ namespace webstie_BanSach.Business
                         })
                         .ToList();
 
-                    var recent = recentRaw.Select(o => new RecentOrderDto
+                    data.RecentOrders = recentRaw.Select(o => new RecentOrderDto
                     {
                         OrderId = o.OrderId,
                         OrderCode = o.OrderCode,
@@ -133,6 +141,19 @@ namespace webstie_BanSach.Business
                         Status = o.StatusCode
                     }).ToList();
 
+                    if (section == "recent") return result;
+                    data.Statuses = ordersInRange.Select(o => o.StatusCode).Distinct().ToList();
+                    var stats = ordersInRange.GroupBy(o => 1).Select(g => new {
+                        Total = g.Count(),
+                        Revenue = g.Sum(o => o.StatusCode == "COMPLETED" ? o.GrandTotal : 0m),
+                        Customers = g.Select(o => o.UserId.HasValue ? "u" + o.UserId.Value.ToString()
+                            : (o.BuyerEmail == null || o.BuyerEmail.Trim() == "" ? null : "e" + o.BuyerEmail.Trim().ToLower()))
+                            .Where(k => k != null).Distinct().Count()
+                    }).SingleOrDefault();
+                    data.Kpi = new KpiDto {
+                        ProductCount = db.Books.Count(b => !b.IsDeleted),
+                        Revenue = stats?.Revenue ?? 0m, OrderCount = stats?.Total ?? 0, CustomerCount = stats?.Customers ?? 0
+                    };
                     var catStats = (from oi in db.OrderItems
                                     join o in completed on oi.OrderId equals o.OrderId
                                     join b in db.Books on oi.BookId equals b.BookId
@@ -153,56 +174,27 @@ namespace webstie_BanSach.Business
                     }).ToList();
 
                     // Aggregate before looking up authors so a co-authored book is counted only once.
-                    const string topSql = @"
-                        WITH Sales AS (
-                            SELECT TOP (10) i.BookId, SUM(i.Quantity) AS Sold
-                            FROM OrderItems i
-                            JOIN Orders o ON o.OrderId = i.OrderId
-                            JOIN Books b ON b.BookId = i.BookId
-                            WHERE o.StatusCode = 'COMPLETED' AND b.IsDeleted = 0
-                              AND o.CreatedAtUtc >= {0} AND o.CreatedAtUtc < {1}
-                            GROUP BY i.BookId
-                            ORDER BY Sold DESC, i.BookId
-                        )
-                        SELECT s.BookId, b.Title, b.Price, b.CoverUrl, s.Sold,
-                            COALESCE((SELECT MIN(a.AuthorName) FROM BookAuthors ba
-                                      JOIN Authors a ON a.AuthorId = ba.AuthorId
-                                      WHERE ba.BookId = s.BookId), N'') AS AuthorName
-                        FROM Sales s JOIN Books b ON s.BookId = b.BookId
-                        ORDER BY s.Sold DESC, s.BookId";
-                    var topBooks = db.ExecuteQuery<TopBookDto>(topSql, fromUtc,
-                        toUtcExclusive ?? DateTime.MaxValue.Date).ToList();
+                    var sales = from i in db.OrderItems
+                                join o in completed on i.OrderId equals o.OrderId
+                                group i by i.BookId into g
+                                select new { BookId = g.Key, Sold = g.Sum(i => i.Quantity) };
+                    var topBooks = (from s in sales
+                                    join b in db.Books on s.BookId equals b.BookId
+                                    where !b.IsDeleted
+                                    orderby s.Sold descending, s.BookId
+                                    select new TopBookDto {
+                                        BookId = b.BookId, Title = b.Title, Price = b.Price, CoverUrl = b.CoverUrl, Sold = s.Sold,
+                                        AuthorName = (from link in db.BookAuthors
+                                                      join a in db.Authors on link.AuthorId equals a.AuthorId
+                                                      where link.BookId == b.BookId select a.AuthorName).Min() ?? ""
+                                    }).Take(10).ToList();
                     var maxSold = topBooks.FirstOrDefault()?.Sold ?? 0;
                     foreach (var book in topBooks)
                         book.Percent = maxSold > 0 ? (int)Math.Round(book.Sold * 100.0 / maxSold) : 0;
 
-                    int threshold;
-                    if (!int.TryParse(System.Configuration.ConfigurationManager.AppSettings["LowStockThreshold"], out threshold) || threshold < 1) threshold = 15;
-                    var lowStockRaw = db.Books
-                        .Where(b => !b.IsDeleted && b.Active && b.Stock < threshold)
-                        .OrderBy(b => b.Stock)
-                        .ThenBy(b => b.Title)
-                        .Select(b => new { b.BookId, b.Title, b.Stock })
-                        .ToList();
-
-                    var lowStock = lowStockRaw.Select(b => new AlertItemDto
-                    {
-                        Id = b.BookId,
-                        Name = b.Title,
-                        Stock = b.Stock,
-                        Level = b.Stock <= 3 ? "danger" : (b.Stock < threshold ? "warning" : "info")
-                    }).ToList();
-
-                    result.ErrCode = 1;
-                    result.ErrDesc = "OK";
-                    result.Data = new DashboardDto
-                    {
-                        Kpi = kpi,
-                        RecentOrders = recent,
-                        TopCategories = topCategories,
-                        TopBooks = topBooks,
-                        LowStockBooks = lowStock
-                    };
+                    data.TopCategories = topCategories;
+                    data.TopBooks = topBooks;
+                    LoadStock(db, data, stockPage);
                 }
             }
             catch (Exception ex)
@@ -213,6 +205,28 @@ namespace webstie_BanSach.Business
                 result.Data = null;
             }
             return result;
+        }
+        private static void LoadStock(DatabaseDataContext db, DashboardDto data, int page)
+        {
+            int threshold;
+            if (!int.TryParse(System.Configuration.ConfigurationManager.AppSettings["LowStockThreshold"], out threshold) || threshold < 1) threshold = 15;
+            var query = db.Books
+                .Where(b => !b.IsDeleted && b.Active && b.Stock < threshold);
+            data.StockTotal = query.Count();
+            page = Math.Max(1, Math.Min(page, (data.StockTotal + 4) / 5));
+            var lowStockRaw = query
+                .OrderBy(b => b.Stock)
+                .ThenBy(b => b.Title).ThenBy(b => b.BookId).Skip((page - 1) * 5).Take(5)
+                .Select(b => new { b.BookId, b.Title, b.Stock })
+                .ToList();
+
+            data.LowStockBooks = lowStockRaw.Select(b => new AlertItemDto
+            {
+                Id = b.BookId,
+                Name = b.Title,
+                Stock = b.Stock,
+                Level = b.Stock <= 3 ? "danger" : (b.Stock < threshold ? "warning" : "info")
+            }).ToList();
         }
     }
 }

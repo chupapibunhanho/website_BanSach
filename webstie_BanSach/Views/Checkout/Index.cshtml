@@ -1,4 +1,23 @@
-@model webstie_BanSach.Controllers.CheckoutFlow
+﻿@{
+    var displayUserId = (long?)ViewData["UserId"];
+    var displayToken = (string)ViewData["Token"];
+    var displaySelectedAddressId = (long?)ViewData["SelectedAddressId"];
+    var displaySelectedAddressVersion = (string)ViewData["SelectedAddressVersion"];
+    var displayName = (string)ViewData["Name"];
+    var displayPhone = (string)ViewData["Phone"];
+    var displayEmail = (string)ViewData["Email"];
+    var displayInitialIssue = (string)ViewData["InitialIssue"];
+    var displayEmailRevision = (long)ViewData["EmailRevision"];
+    var displayCity = (string)ViewData["City"];
+    var displayWard = (string)ViewData["Ward"];
+    var displayAddress = (string)ViewData["Address"];
+    var displayQuoteLines = (System.Collections.Generic.List<(string Title, int Quantity, decimal UnitPrice, string CoverUrl, decimal LineTotal)>)ViewData["QuoteLines"];
+    var displaySubtotal = (decimal)ViewData["Subtotal"];
+    var displayFee = (decimal)ViewData["ShippingFee"];
+    var displayVoucherCode = (string)ViewData["VoucherCode"];
+    var displayVoucherDiscount = (decimal)ViewData["VoucherDiscount"];
+    var displayAddresses = (System.Collections.Generic.List<(long Id, string Name, string Phone, string Line, string City, bool IsDefault, string PostalCode, string Version, bool Usable)>)ViewData["Addresses"];
+}
 @{ ViewBag.Title = "Thanh toán"; }
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-address-20261211" /><link rel="stylesheet" href="@Url.Content("~/Content/voucher.css")?v=fix-20261211"/> }
 <div class="checkout-page">
@@ -7,31 +26,31 @@
     <div class="checkout-columns">
         <section class="checkout-panel">
             <h2>Thông tin giao hàng</h2>
-            <p>@(Model.UserId.HasValue ? "Đặt hàng bằng tài khoản khách hàng." : "Bạn đang đặt hàng với tư cách khách vãng lai.")</p>
+            <p>@(displayUserId.HasValue ? "Đặt hàng bằng tài khoản khách hàng." : "Bạn đang đặt hàng với tư cách khách vãng lai.")</p>
             @if (TempData["CheckoutNotice"] != null) { <p role="status">@TempData["CheckoutNotice"]</p> }
             @using (Html.BeginForm("Place", "Checkout", FormMethod.Post, new { id = "checkout-form" })) {
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="token" value="@Model.Token" />
+                <input type="hidden" name="token" value="@displayToken" />
                 @Html.ValidationSummary(false, "", new { @class = "checkout-errors", role = "alert" })
-                if (!Model.UserId.HasValue) {
+                if (!displayUserId.HasValue) {
                     <div class="checkout-login-prompt">Bạn đã có tài khoản? <button type="submit" class="checkout-text-link" formnovalidate formaction="@Url.Action("BeginLogin", "Checkout")">Đăng nhập</button>
                         <p>Đăng nhập để sử dụng thông tin tài khoản và địa chỉ đã lưu.</p></div>
                     if (ViewBag.CheckoutLoginRequired == true) { <p class="checkout-errors" role="status">Email này đã có tài khoản khách hàng. Vui lòng đăng nhập để tiếp tục hoặc dùng email khác.</p> }
                 }
-                if (Model.UserId.HasValue) {
-                    <input type="hidden" name="selectedAddressId" id="checkout-selected-id" value="@Model.SelectedAddressId" />
-                    <input type="hidden" name="selectedAddressVersion" id="checkout-selected-version" value="@Model.SelectedAddressVersion" />
+                if (displayUserId.HasValue) {
+                    <input type="hidden" name="selectedAddressId" id="checkout-selected-id" value="@displaySelectedAddressId" />
+                    <input type="hidden" name="selectedAddressVersion" id="checkout-selected-version" value="@displaySelectedAddressVersion" />
                     <div class="checkout-address-actions"><button type="button" class="checkout-text-link" data-bs-toggle="modal" data-bs-target="#checkout-address-modal">Chọn địa chỉ đã lưu</button>
                     <button type="submit" class="checkout-text-link" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">+ Thêm địa chỉ vào sổ</button></div>
                     <p class="checkout-address-hint">Bạn có thể chọn địa chỉ đã lưu hoặc nhập địa chỉ chỉ dùng cho đơn này.</p>
                 }
                 <div class="checkout-contact">
-                    <label>Họ và tên <span aria-hidden="true">*</span><input name="name" value="@Model.Name" required maxlength="128" autocomplete="name" placeholder="Nhập họ và tên người nhận" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
-                    <label>Số điện thoại <span aria-hidden="true">*</span><input name="phone" value="@Model.Phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="Nhập số điện thoại" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
+                    <label>Họ và tên <span aria-hidden="true">*</span><input name="name" value="@displayName" required maxlength="128" autocomplete="name" placeholder="Nhập họ và tên người nhận" @(displaySelectedAddressId.HasValue ? "readonly" : "") /></label>
+                    <label>Số điện thoại <span aria-hidden="true">*</span><input name="phone" value="@displayPhone" type="tel" required maxlength="20" autocomplete="tel" placeholder="Nhập số điện thoại" @(displaySelectedAddressId.HasValue ? "readonly" : "") /></label>
                 </div>
-                <label>Email <span aria-hidden="true">*</span><input id="checkout-email" name="email" type="email" value="@Model.Email" required maxlength="255" autocomplete="email" placeholder="Nhập email nhận xác nhận" @(Model.UserId.HasValue ? "readonly" : "") /></label>
-                if (!Model.UserId.HasValue) {
-                    <div id="checkout-otp" data-check="@Url.Action("CheckEmail", "Checkout")" data-send="@Url.Action("SendCode", "Checkout")" data-verify="@Url.Action("VerifyCode", "Checkout")" data-invalidate="@Url.Action("InvalidateEmail", "Checkout")" data-initial-issue="@Model.Verification.IssueFor(Model.Email)" data-revision="@Model.EmailRevision">
+                <label>Email <span aria-hidden="true">*</span><input id="checkout-email" name="email" type="email" value="@displayEmail" required maxlength="255" autocomplete="email" placeholder="Nhập email nhận xác nhận" @(displayUserId.HasValue ? "readonly" : "") /></label>
+                if (!displayUserId.HasValue) {
+                    <div id="checkout-otp" data-check="@Url.Action("CheckEmail", "Checkout")" data-send="@Url.Action("SendCode", "Checkout")" data-verify="@Url.Action("VerifyCode", "Checkout")" data-invalidate="@Url.Action("InvalidateEmail", "Checkout")" data-initial-issue="@displayInitialIssue" data-revision="@displayEmailRevision">
                         <p id="checkout-email-status" role="status" aria-live="polite"></p>
                         <button type="button" id="checkout-send-code" class="btn btn-primary" disabled>Gửi mã xác thực email</button>
                         <p id="checkout-resend-time" aria-live="polite"></p>
@@ -45,10 +64,10 @@
                         <p id="checkout-otp-status" role="status" aria-live="polite"></p>
                     </div>
                 }
-                <label>Tỉnh / Thành phố <span aria-hidden="true">*</span><input name="city" value="@Model.City" required maxlength="100" placeholder="Nhập tỉnh hoặc thành phố" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
-                <label id="checkout-ward-wrap" @(Model.SelectedAddressId.HasValue ? "hidden" : "")>Phường / Xã <span aria-hidden="true">*</span><input name="ward" value="@Model.Ward" @(Model.SelectedAddressId.HasValue ? "" : "required") maxlength="100" placeholder="Nhập phường hoặc xã" /></label>
-                <label>Địa chỉ cụ thể <span aria-hidden="true">*</span><input name="address" value="@Model.Address" required maxlength="255" autocomplete="street-address" placeholder="Số nhà, tên đường" @(Model.SelectedAddressId.HasValue ? "readonly" : "") /></label>
-                if(Model.UserId.HasValue) { <label id="checkout-address-confirm-wrap" class="checkout-address-confirm" @(Model.SelectedAddressId.HasValue ? "" : "hidden")><input type="checkbox" id="checkout-address-confirmed" name="addressConfirmed" value="true" @(Model.SelectedAddressId.HasValue ? "required" : "") /> Tôi xác nhận địa chỉ đã gồm phường / xã.</label> }
+                <label>Tỉnh / Thành phố <span aria-hidden="true">*</span><input name="city" value="@displayCity" required maxlength="100" placeholder="Nhập tỉnh hoặc thành phố" @(displaySelectedAddressId.HasValue ? "readonly" : "") /></label>
+                <label id="checkout-ward-wrap" @(displaySelectedAddressId.HasValue ? "hidden" : "")>Phường / Xã <span aria-hidden="true">*</span><input name="ward" value="@displayWard" @(displaySelectedAddressId.HasValue ? "" : "required") maxlength="100" placeholder="Nhập phường hoặc xã" /></label>
+                <label>Địa chỉ cụ thể <span aria-hidden="true">*</span><input name="address" value="@displayAddress" required maxlength="255" autocomplete="street-address" placeholder="Số nhà, tên đường" @(displaySelectedAddressId.HasValue ? "readonly" : "") /></label>
+                if(displayUserId.HasValue) { <label id="checkout-address-confirm-wrap" class="checkout-address-confirm" @(displaySelectedAddressId.HasValue ? "" : "hidden")><input type="checkbox" id="checkout-address-confirmed" name="addressConfirmed" value="true" @(displaySelectedAddressId.HasValue ? "required" : "") /> Tôi xác nhận địa chỉ đã gồm phường / xã.</label> }
                 <h2>Phương thức thanh toán</h2>
                 <p><strong>Thanh toán khi nhận hàng (COD)</strong><br />Đơn hàng chưa được thanh toán khi đặt thành công.</p>
                 <p>VNPay và MoMo chưa khả dụng.</p>
@@ -57,25 +76,25 @@
         </section>
         <aside class="checkout-panel checkout-summary">
             <h2>Đơn hàng</h2>
-            @foreach (var line in Model.Quote.Lines) {
+            @foreach (var line in displayQuoteLines) {
                 <div class="checkout-item"><img src="@(String.IsNullOrWhiteSpace(line.CoverUrl) ? Url.Content("~/Content/Images/default-book.jpg") : Url.Content(line.CoverUrl))" alt="Bìa @line.Title" width="56" height="76" />
                     <div><strong>@line.Title</strong><br />@line.Quantity × @line.UnitPrice.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</div><strong>@line.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></div>
             }
-            <p><span>Tạm tính</span><strong id="checkout-subtotal">@Model.Quote.Subtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
-            @if(Model.UserId.HasValue) { @Html.Partial("_VoucherPanel",new webstie_BanSach.Services.VoucherPanelModel {Checkout=true,Code=Model.VoucherCode,Token=Model.Token,Subtotal=Model.Quote.Subtotal,Discount=Model.VoucherDiscount}) }
+            <p><span>Tạm tính</span><strong id="checkout-subtotal">@displaySubtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
+            @if(displayUserId.HasValue) { @Html.Partial("_VoucherPanel", new ViewDataDictionary { { "Checkout", true }, { "Token", displayToken }, { "Code", displayVoucherCode }, { "Discount", displayVoucherDiscount }, { "Subtotal", displaySubtotal } }) }
             else { <div class="voucher-panel"><h3>Mã giảm giá</h3><p>Vui lòng đăng nhập để sử dụng mã giảm giá.</p><button type="submit" form="checkout-form" class="voucher-link" formnovalidate formaction="@Url.Action("BeginLogin","Checkout")">Đăng nhập</button></div> }
-            <p><span>Giảm giá</span><strong id="checkout-discount">@Model.VoucherDiscount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
-            <p><span>Phí vận chuyển</span><strong>@webstie_BanSach.Services.CheckoutOrderService.ShippingFee.ToString("N0") ₫</strong></p>
-            <p><strong>Tổng thanh toán</strong><strong id="checkout-total">@((Model.Quote.Subtotal-Model.VoucherDiscount + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
-            <a href="@Url.Action("Index", Model.UserId.HasValue ? "Cart" : "Book")">← Quay lại</a>
+            <p><span>Giảm giá</span><strong id="checkout-discount">@displayVoucherDiscount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
+            <p><span>Phí vận chuyển</span><strong>@displayFee.ToString("N0") ₫</strong></p>
+            <p><strong>Tổng thanh toán</strong><strong id="checkout-total">@((displaySubtotal-displayVoucherDiscount + displayFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
+            <a href="@Url.Action("Index", displayUserId.HasValue ? "Cart" : "Book")">← Quay lại</a>
         </aside>
     </div>
 </div>
-@if(Model.UserId.HasValue) {
+@if(displayUserId.HasValue) {
 <div class="modal fade" id="checkout-address-modal" tabindex="-1" aria-labelledby="checkout-address-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="checkout-address-title">Chọn địa chỉ giao hàng</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">
-    <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="" @(Model.SelectedAddressId.HasValue ? "" : "checked") /> Nhập địa chỉ dùng một lần</label>
-    @if(Model.Addresses!=null) { foreach(var saved in Model.Addresses) { var usable=webstie_BanSach.Services.AddressService.Usable(saved); <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="@saved.Id" data-version="@saved.Version" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Line" data-city="@saved.City" @(saved.Id==Model.SelectedAddressId ? "checked" : "") @(!usable ? "disabled" : "") /><span><strong>@saved.Name</strong> — @saved.Phone<br/>@saved.Line, @saved.City @if(saved.IsDefault){<span class="checkout-address-badge">Mặc định</span>} @if(!usable){<span>(Cần chỉnh sửa trước khi sử dụng)</span>}</span></label> } }
-    @if(Model.Addresses==null || Model.Addresses.Count==0){<p>Bạn chưa có địa chỉ được lưu.</p>}
+    <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="" @(displaySelectedAddressId.HasValue ? "" : "checked") /> Nhập địa chỉ dùng một lần</label>
+    @if(displayAddresses!=null) { foreach(var saved in displayAddresses) { var usable=saved.Usable; <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="@saved.Id" data-version="@saved.Version" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Line" data-city="@saved.City" @(saved.Id==displaySelectedAddressId ? "checked" : "") @(!usable ? "disabled" : "") /><span><strong>@saved.Name</strong> — @saved.Phone<br/>@saved.Line, @saved.City @if(saved.IsDefault){<span class="checkout-address-badge">Mặc định</span>} @if(!usable){<span>(Cần chỉnh sửa trước khi sử dụng)</span>}</span></label> } }
+    @if(displayAddresses==null || displayAddresses.Count==0){<p>Bạn chưa có địa chỉ được lưu.</p>}
     </div><div class="modal-footer"><button type="submit" form="checkout-form" class="btn btn-light" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">Thêm địa chỉ mới</button><button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button><button type="button" id="checkout-confirm-address" class="btn btn-primary" data-bs-dismiss="modal">Xác nhận địa chỉ</button></div></div></div></div>
 }
-@section scripts { <script src="@Url.Content("~/Scripts/checkout.js")?v=checkout-address-20261211"></script><script src="@Url.Content("~/Scripts/voucher.js")?v=fix-20261211"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/checkout.js")?v=checkout-address-20261211"></script><script src="@Url.Content("~/Scripts/Customer/voucher.js")?v=fix-20261211"></script> }

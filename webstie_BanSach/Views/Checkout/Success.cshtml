@@ -1,13 +1,27 @@
-@model webstie_BanSach.Controllers.CheckoutFlow
+﻿@{
+    var displayOrderCode = (string)ViewData["OrderCode"];
+    var displayOrderCreatedAtUtc = (System.DateTime)ViewData["OrderCreatedAtUtc"];
+    var displayQuoteLines = (System.Collections.Generic.List<(string Title, int Quantity, decimal UnitPrice, string CoverUrl, decimal LineTotal)>)ViewData["QuoteLines"];
+    var displaySubtotal = (decimal)ViewData["Subtotal"];
+    var displayFee = (decimal)ViewData["ShippingFee"];
+    var displayName = (string)ViewData["Name"];
+    var displayPhone = (string)ViewData["Phone"];
+    var displayOrderSubtotal = (decimal)ViewData["OrderSubtotal"];
+    var displayOrderVoucherCode = (string)ViewData["OrderVoucherCode"];
+    var displayOrderDiscount = (decimal)ViewData["OrderDiscount"];
+    var displayOrderShipping = (decimal)ViewData["OrderShipping"];
+    var displayUserId = (long?)ViewData["UserId"];
+    var displayOrderId = (long?)ViewData["OrderId"];
+}
 @{ ViewBag.Title = "Đặt hàng thành công"; }
 <div class="container py-5"><h1>✓ Đặt hàng thành công!</h1>
 <p>Đặt hàng thành công – Thanh toán khi nhận hàng. Trạng thái: Chưa thanh toán.</p>
-<p>Mã đơn hàng: <strong>@Model.OrderCode</strong></p>@if (Model.OrderCreatedAtUtc != DateTime.MinValue) { <p>Thời gian: @Model.OrderCreatedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</p> }
-<ul>@foreach (var item in Model.Quote.Lines) { <li>@item.Title × @item.Quantity — @item.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</li> }</ul>
-<p>Người nhận: @Model.Name · Điện thoại: @(String.IsNullOrEmpty(Model.Phone) ? "" : "****" + Model.Phone.Substring(Math.Max(0, Model.Phone.Length - 4)))</p>
-@if(Model.OrderCreatedAtUtc!=DateTime.MinValue) { <p>Tạm tính: @Model.OrderSubtotal.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
-if(!String.IsNullOrEmpty(Model.OrderVoucherCode)) { <p>Mã giảm giá: @Model.OrderVoucherCode</p> }
-<p>Giảm giá: @Model.OrderDiscount.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p><p>Phí vận chuyển: @Model.OrderShipping.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
-<p>Tổng thanh toán: @((Model.OrderSubtotal-Model.OrderDiscount+Model.OrderShipping).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p> }
+<p>Mã đơn hàng: <strong>@displayOrderCode</strong></p>@if (displayOrderCreatedAtUtc != DateTime.MinValue) { <p>Thời gian: @displayOrderCreatedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</p> }
+<ul>@foreach (var item in displayQuoteLines) { <li>@item.Title × @item.Quantity — @item.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</li> }</ul>
+<p>Người nhận: @displayName · Điện thoại: @(String.IsNullOrEmpty(displayPhone) ? "" : "****" + displayPhone.Substring(Math.Max(0, displayPhone.Length - 4)))</p>
+@if(displayOrderCreatedAtUtc!=DateTime.MinValue) { <p>Tạm tính: @displayOrderSubtotal.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+if(!String.IsNullOrEmpty(displayOrderVoucherCode)) { <p>Mã giảm giá: @displayOrderVoucherCode</p> }
+<p>Giảm giá: @displayOrderDiscount.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p><p>Phí vận chuyển: @displayOrderShipping.ToString("#,##0.##",System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+<p>Tổng thanh toán: @((displayOrderSubtotal-displayOrderDiscount+displayOrderShipping).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</p> }
 else { <p>Không thể tải chi tiết số tiền đã lưu. Vui lòng kiểm tra lại đơn hàng sau.</p> }
-<p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a> @if(Model.UserId.HasValue && Model.OrderId.HasValue) { <a class="btn btn-outline-primary" href="@Url.Action("Details", "OrderHistory", new {id=Model.OrderId.Value})">Xem đơn hàng</a> }</div>
+<p>@TempData["EmailStatus"]</p><a class="btn btn-primary" href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a> @if(displayUserId.HasValue && displayOrderId.HasValue) { <a class="btn btn-outline-primary" href="@Url.Action("Details", "OrderHistory", new {id=displayOrderId.Value})">Xem đơn hàng</a> }</div>

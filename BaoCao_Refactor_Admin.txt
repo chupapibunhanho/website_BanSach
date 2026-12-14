@@ -1,0 +1,262 @@
+﻿WEBBANSACH | BÁO CÁO REFACTOR ADMIN
+14/12/2026 • ASP.NET MVC 5 • LINQ to SQL • SQL Server
+Thư mục gốc cho các đường dẫn bên dưới là webstie_BanSach/ trên nhánh main.
+
+1. KẾT QUẢ VÀ PHẠM VI
+Đã sửa mã nguồn tại chỗ trên 11 phân hệ. 31 tệp sửa, 34 tệp mới, 1 tệp loại bỏ.
+Không commit, không push. Không thay đổi Web.config, DBML, file kết nối, script, dữ liệu hay schema SQL Server. Các cột bổ sung trong partial class chỉ ánh xạ cột đã tồn tại. Không chạy thử giao dịch ghi trên cơ sở dữ liệu thật.
+Đã quét mã ứng dụng và xem kỹ các luồng liên quan đến Admin. Kiểm kê không gồm thư viện bên thứ ba và tệp nén. Không khẳng định đã rà thủ công từng dòng thư viện, mã sinh tự động hay mọi nhánh xử lý phía khách hàng.
+
+2. KIẾN TRÚC
+Trước
+• Sáu phân hệ đã dùng AJAX ở nhiều thao tác. Script nằm rải rác trong Razor và mã dựng phân trang lặp lại.
+• ManagementController.cs chứa năm controller, câu truy vấn và lệnh ghi. Management.cs vừa phụ thuộc MVC vừa ghép SQL. Management.cshtml render từng bản ghi, gửi form GET và có location.reload sau thao tác.
+• Dashboard lấy toàn bộ đơn trong kỳ và toàn bộ sách sắp hết, sau đó trình duyệt ẩn bớt dòng.
+
+Sau
+• Razor giữ AdminLTE, menu, tiêu đề, form, khung bảng và partial riêng. Các danh sách lấy dữ liệu JSON qua jQuery, gọi Controller → Business → LINQ to SQL. Các route điều hướng cũ được giữ.
+• Các endpoint mới GetList của CustomerMgmt, CouponMgmt, PaymentMethodMgmt, ReviewMgmt và Revenue kế thừa ManagementBase. GetProfile đọc chi tiết khách, GetInfo đọc thông tin sửa mã và phương thức thanh toán.
+• AdminList trong Business/Management.cs đảm nhiệm lọc chung, đếm, sắp xếp, phân trang. Mỗi Business con có truy vấn và nghiệp vụ riêng. Management.cshtml dùng chung phần khung. Các form riêng và bộ lọc đặc thù tách về thư mục từng phân hệ.
+• FunctResult<T> giữ ErrCode, ErrDesc, Data. Các danh sách có Items, TotalRecords, Page, CurrentPage, PageSize và TotalPages. CurrentPage duy trì tương thích phía đọc. Dashboard và chi tiết có cấu trúc Data riêng.
+• Việc chuyển menu và đi từ trang thêm/sửa riêng về trang danh sách vẫn là điều hướng MVC. Tìm kiếm, lọc, sắp xếp, phân trang, xóa mềm và kiểm duyệt tại bảng cập nhật vùng dữ liệu bằng AJAX. Không biến ứng dụng thành SPA.
+
+3. THAY ĐỔI THEO NGHIỆP VỤ
+01 Dashboard
+   Chuyển KPI và top sách sang LINQ. Gom số lượng bán theo BookId trước khi lấy tác giả để tránh đếm trùng. Vẫn tính đơn COMPLETED trong kỳ theo giờ Việt Nam. Phân trang 10 đơn và 5 cảnh báo kho, lấy đúng phần recent hoặc stock khi chuyển trang. Hai bảng xếp hạng giới hạn 10 dòng.
+02 Sách
+   Chuyển dropdown lọc và bảng sang AJAX. Dùng chung xử lý ảnh và chọn tác giả, giữ originalStock, trạng thái, liên kết tác giả và nghiệp vụ kho. Dropdown lọc không lấy danh sách tác giả. Form thêm/sửa vẫn lấy các tùy chọn cần chọn.
+03 Danh mục
+   Ánh xạ ParentId trong Models/AdminColumns.cs. Đọc cùng bản ghi và lưu bằng SubmitChanges. Dùng Any kiểm tra con đang hoạt động. Giữ CTE có khóa kiểm tra vòng lặp cha–con.
+04 Tác giả và 05 Nhà xuất bản
+   Dùng chung admin-directory.js với các route, khóa và tên trường khác nhau. Thêm, cập nhật, xóa mềm, tìm kiếm, sắp xếp và phân trang bằng AJAX.
+06 Đơn hàng
+   Tách danh sách, chi tiết, cập nhật sang order.js. Lấy phương thức đang hoạt động bằng LINQ. Không đổi CanTransition, điều kiện chứng từ, hủy, hoàn kho, hoàn mã hoặc đối soát COD. Không tích hợp cổng thanh toán hay vận chuyển mới.
+07 Khách hàng
+   Không có thao tác thêm. Chỉ chọn tài khoản vai trò CUSTOMER. Chi tiết và sửa bằng GetProfile. Phân trang riêng địa chỉ và lịch sử đơn, tối đa 10 mục mỗi nhóm. Chỉ lấy các trường cần thiết, tránh trả mật khẩu hoặc navigation property. Xóa là vô hiệu hóa IsActive.
+08 Mã giảm giá
+   Lọc loại và trạng thái, sắp xếp, phân trang và lấy dữ liệu sửa bằng AJAX. Kiểm tra mã trùng, giới hạn, giá trị. Giữ UPDATE có điều kiện kiểm tra lượt dùng và lịch sử sử dụng trong cùng câu lệnh.
+09 Phương thức thanh toán
+   Ánh xạ IsActive trong partial class, dùng LINQ cho danh sách, chi tiết và lưu. Không đổi mã phương thức khi sửa. Không thay đổi phương thức của đơn đã đặt.
+10 Đánh giá
+   Lọc trạng thái và số sao trên server, bỏ bản ghi đã xóa. Duyệt hoặc ẩn tại bảng, đọc lại trang hiện hành bằng AJAX.
+11 Doanh thu
+   Lọc biên tháng UTC+7 trước khi nhóm theo tháng tạo đơn. Giữ tổng GrandTotal của đơn COMPLETED. Kiểm tra tháng bắt đầu/kết thúc và sắp xếp theo tháng, số đơn hoặc doanh thu. Không đổi định nghĩa sang tiền thực thu.
+
+4. PHẦN DÙNG CHUNG, TRUY VẤN VÀ LỖI ĐÃ XỬ LÝ
+• admin-ajax.js quản lý yêu cầu đọc theo vùng. Dùng lại request cùng tham số khi đang chờ, hủy request cũ khác tham số, bỏ qua lỗi abort, gắn token POST và khóa gửi trùng theo đường dẫn khi đang ghi.
+• admin-common.js quản lý tìm kiếm chờ 300 ms, lưu bộ lọc/trang trên URL, quay lại danh sách cùng tab, mã hóa nội dung khi ghép HTML. admin-pagination.js thay mã sinh liên kết lặp. admin-notification.js dùng toast Bootstrap. Xác nhận sử dụng hộp thoại trình duyệt.
+• AdminAccess kiểm tra vai trò, chống giả mạo POST, chặn ModelState lỗi, xử lý ngoại lệ AJAX bằng phản hồi chung, giữ TransactionScope. Đưa lệnh ghi nhật ký sang Business/AdminAudit.cs. Không ghi log dữ liệu đơn hàng trong console JS.
+• Các truy vấn chính dùng IQueryable, Count, Skip, Take, Select và thứ tự ổn định. Khách hàng không tải tất cả đơn. Danh sách không truy vấn từng dòng để lấy dữ liệu phụ. Chưa có SQL Profiler để chứng nhận số câu SQL thực thi trên mọi nhánh.
+• SQL còn giữ gồm CTE đệ quy có khóa, ghi AuditLog chưa có mapping DBML, cập nhật mã có điều kiện, khóa và bút toán đơn hàng. Không thay logic transaction bằng chuỗi đọc và ghi riêng.
+• Kết quả tìm kiếm bằng Contains tùy collation của SQL Server. Trước đây năm trang dùng SQL với COLLATE Vietnamese_100_CI_AI cho chuỗi danh sách ngoài báo cáo. Cần kiểm tra riêng tìm kiếm tiếng Việt có dấu/không dấu trên máy triển khai. Dashboard cũng chuyển lọc từ JS sang SQL.
+
+5. KIỂM THỬ
+• MSBuild Visual Studio 2022, /p:MvcBuildViews=true, exit code 0. Đã sửa lỗi Razor còn tham chiếu Model.Active sau khi đổi model thành ID. Kiểm tra git diff --check thành công.
+• Node --check thành công trên 16 file Scripts/Admin. Dùng Node VM với jQuery giả lập kiểm tra gộp yêu cầu đọc, hủy yêu cầu cũ, giải phóng trạng thái, thêm token, khóa gửi ghi trùng, gửi lại sau khi hoàn tất và 3 lần gõ nhanh chỉ gọi 1 lần. Đây là kiểm tra logic độc lập.
+• IIS localhost, 27 trang Admin và 16 file JS có phản hồi HTTP 200. Đã kiểm tra các endpoint đọc gồm phân trang, sắp xếp, lọc và chi tiết. Trong 36 yêu cầu đọc có 34 phản hồi thành công và 2 trường hợp trả ErrCode 200 (InvalidInput) đúng dự kiến. Không có coupon ID 1 trong dữ liệu kiểm tra, không tạo coupon để thử. Khoảng tháng ngược bị từ chối.
+• 19 đường dẫn POST thay đổi dữ liệu nhận yêu cầu rỗng thiếu CSRF, đều bị chặn HTTP 400 trước nghiệp vụ. 11 yêu cầu AJAX chưa đăng nhập nhận 401. Sau logout, API GetList khách hàng trả 401. Không dùng token hợp lệ để thử ghi.
+• Chrome và Edge headless không hoàn tất khởi động trang trong môi trường hiện tại. Không xác nhận trực quan responsive, popup, biểu đồ, nút bấm, Console hoặc Network thật. HTTP và kiểm thử giả lập không thay thế kiểm thử tương tác.
+
+6. ĐO TRƯỚC VÀ SAU
+Đo trên IIS localhost bằng PowerShell Invoke-WebRequest, có phiên Admin. Bỏ lượt làm nóng, lấy 3 mẫu liên tiếp. Đơn vị ms, giá trị trong ngoặc là trung vị. Trước đo trang HTML chứa bảng. Sau đo tuần tự HTML và GetList mặc định chưa có tham số. Không gồm JS, CSS, ảnh, vẽ DOM và độ trễ gõ. Số byte từ RawContentLength, không đại diện đầy đủ cho lưu lượng mạng.
+
+Trang                     Trước ms       Sau ms          HTML cũ    HTML mới   JSON
+Khách hàng                12 12 15 (12)   9 10 11 (10)    35223      23983      990
+Mã giảm giá                8 29  7  (8)  11  9 25 (11)    29020      24408      129
+Đánh giá                   8 15 15 (15)  16 20 10 (16)    37693      24344     2732
+Doanh thu                 16 16  9 (16)  18 17 12 (17)    28559      23648      444
+Phương thức thanh toán     8  8 17  (8)  16 10 10 (10)    30155      24158      566
+
+Mở 5 trang lần đầu tăng từ 1 lên 2 request HTML/dữ liệu. Trên 4/5 trang trung vị tăng 1–3 ms. Không kết luận tăng tốc toàn hệ thống. Khi lọc lại, thiết kế chuyển 1 lượt tải HTML sang 1 lượt JSON. Ví dụ JSON đánh giá mặc định 2.732 byte so với HTML cũ 37.693 byte. Tách JS cũng làm thay đổi số tài nguyên tĩnh, chưa đo cache trình duyệt. Trang danh sách sách có thêm GET tùy chọn lọc trước POST danh sách. Chưa có phép đo đối chứng cho 6 phân hệ cũ đã dùng AJAX.
+
+7. PHẦN CẦN NGHIỆM THU TRÊN MÔI TRƯỜNG CÔ LẬP
+• Kiểm tra thêm/sửa/xóa thành công và thất bại trên bản sao database, xóa phần tử cuối trang, ảnh bìa, đồng thời hai Admin, checkout khi sửa tồn, hủy/hoàn kho, mã đã dùng và nhật ký giao dịch. Chưa thử rollback, race condition hoặc thanh toán thực.
+• Kiểm tra quyền bằng phiên khách hàng đã đăng nhập, thu hồi quyền khi đang mở trang và hết hạn session tự nhiên. Đã thử chưa đăng nhập và đăng xuất.
+• Kiểm tra thao tác chuột, bàn phím, di động, hành vi Back, chuyển trang nhanh, hủy request chậm và thông báo khi mất mạng. Đo thêm p95 và truy vấn ở quy mô dữ liệu lớn.
+• Không sửa các giới hạn nghiệp vụ cũ như đơn không có nhật ký trừ kho, thiếu chứng từ COD hay quy trình hoàn tiền. Không thêm tính năng mới vào các luồng này.
+
+8. DANH MỤC FILE (không tính chính báo cáo)
+Đã sửa
+  webstie_BanSach/Business/AuthorMgmt_ctrl.cs
+  webstie_BanSach/Business/BookMgmt_ctrl.cs
+  webstie_BanSach/Business/CategoryMgmt_ctrl.cs
+  webstie_BanSach/Business/Dashboard_ctrl.cs
+  webstie_BanSach/Business/Management.cs
+  webstie_BanSach/Business/OrderMgmt_ctrl.cs
+  webstie_BanSach/Business/PublisherMgmt_ctrl.cs
+  webstie_BanSach/Controllers/AdminAccess.cs
+  webstie_BanSach/Controllers/BookMgmtController.cs
+  webstie_BanSach/Controllers/DashboardController.cs
+  webstie_BanSach/Views/AuthorMgmt/AddAuthor.cshtml
+  webstie_BanSach/Views/AuthorMgmt/AuthorList.cshtml
+  webstie_BanSach/Views/AuthorMgmt/UpdateAuthor.cshtml
+  webstie_BanSach/Views/BookMgmt/AddBook.cshtml
+  webstie_BanSach/Views/BookMgmt/BookList.cshtml
+  webstie_BanSach/Views/BookMgmt/UpdateBook.cshtml
+  webstie_BanSach/Views/BookMgmt/_AuthorPicker.cshtml
+  webstie_BanSach/Views/CategoryMgmt/AddCategory.cshtml
+  webstie_BanSach/Views/CategoryMgmt/CategoryList.cshtml
+  webstie_BanSach/Views/CategoryMgmt/UpdateCategory.cshtml
+  webstie_BanSach/Views/CustomerMgmt/CustomerProfile.cshtml
+  webstie_BanSach/Views/Dashboard/Dashboard.cshtml
+  webstie_BanSach/Views/OrderMgmt/OrderDetail.cshtml
+  webstie_BanSach/Views/OrderMgmt/OrderList.cshtml
+  webstie_BanSach/Views/OrderMgmt/UpdateOrder.cshtml
+  webstie_BanSach/Views/PublisherMgmt/AddPublisher.cshtml
+  webstie_BanSach/Views/PublisherMgmt/PublisherList.cshtml
+  webstie_BanSach/Views/PublisherMgmt/UpdatePublisher.cshtml
+  webstie_BanSach/Views/Shared/Management.cshtml
+  webstie_BanSach/Views/Shared/_AdminLayout.cshtml
+  webstie_BanSach/webstie_BanSach.csproj
+
+Đã thêm
+  webstie_BanSach/Business/AdminAudit.cs
+  webstie_BanSach/Business/CouponMgmt_ctrl.cs
+  webstie_BanSach/Business/CustomerMgmt_ctrl.cs
+  webstie_BanSach/Business/PaymentMethodMgmt_ctrl.cs
+  webstie_BanSach/Business/Revenue_ctrl.cs
+  webstie_BanSach/Business/ReviewMgmt_ctrl.cs
+  webstie_BanSach/Controllers/CouponMgmtController.cs
+  webstie_BanSach/Controllers/CustomerMgmtController.cs
+  webstie_BanSach/Controllers/ManagementBase.cs
+  webstie_BanSach/Controllers/PaymentMethodMgmtController.cs
+  webstie_BanSach/Controllers/RevenueController.cs
+  webstie_BanSach/Controllers/ReviewMgmtController.cs
+  webstie_BanSach/Models/AdminColumns.cs
+  webstie_BanSach/Scripts/Admin/admin-ajax.js
+  webstie_BanSach/Scripts/Admin/admin-common.js
+  webstie_BanSach/Scripts/Admin/admin-directory.js
+  webstie_BanSach/Scripts/Admin/admin-notification.js
+  webstie_BanSach/Scripts/Admin/admin-pagination.js
+  webstie_BanSach/Scripts/Admin/author.js
+  webstie_BanSach/Scripts/Admin/book.js
+  webstie_BanSach/Scripts/Admin/category.js
+  webstie_BanSach/Scripts/Admin/coupon.js
+  webstie_BanSach/Scripts/Admin/customer.js
+  webstie_BanSach/Scripts/Admin/dashboard.js
+  webstie_BanSach/Scripts/Admin/order.js
+  webstie_BanSach/Scripts/Admin/payment-method.js
+  webstie_BanSach/Scripts/Admin/publisher.js
+  webstie_BanSach/Scripts/Admin/revenue.js
+  webstie_BanSach/Scripts/Admin/review.js
+  webstie_BanSach/Views/CouponMgmt/_Fields.cshtml
+  webstie_BanSach/Views/CouponMgmt/_KindFilter.cshtml
+  webstie_BanSach/Views/PaymentMethodMgmt/_Fields.cshtml
+  webstie_BanSach/Views/Revenue/_MonthFilter.cshtml
+  webstie_BanSach/Views/ReviewMgmt/_KindFilter.cshtml
+
+Đã loại bỏ
+  webstie_BanSach/Controllers/ManagementController.cs
+
+9. NHẬT KÝ HTTP
+Mỗi dòng ghi nhóm thử, đường dẫn, HTTP status và nếu có JSON thì thêm ErrCode, TotalRecords. csrf là yêu cầu bị từ chối do thiếu token. anon là yêu cầu chưa đăng nhập. Dòng cuối thực hiện sau đăng xuất.
+page Dashboard/Dashboard 200
+page BookMgmt/BookList 200
+page CategoryMgmt/CategoryList 200
+page AuthorMgmt/AuthorList 200
+page PublisherMgmt/PublisherList 200
+page OrderMgmt/OrderList 200
+page CustomerMgmt/CustomerList 200
+page CouponMgmt/CouponList 200
+page PaymentMethodMgmt/PaymentMethodList 200
+page ReviewMgmt/ReviewList 200
+page Revenue/Revenue 200
+page CustomerMgmt/CustomerDetail/8 200
+page CustomerMgmt/UpdateCustomer/8 200
+page BookMgmt/AddBook 200
+page BookMgmt/UpdateBook/1 200
+page OrderMgmt/OrderDetail/1 200
+page OrderMgmt/UpdateOrder/1 200
+page CategoryMgmt/AddCategory 200
+page CategoryMgmt/UpdateCategory/1 200
+page AuthorMgmt/AddAuthor 200
+page AuthorMgmt/UpdateAuthor/1 200
+page PublisherMgmt/AddPublisher 200
+page PublisherMgmt/UpdatePublisher/1 200
+page PaymentMethodMgmt/UpdatePaymentMethod/1 200
+page PaymentMethodMgmt/AddPaymentMethod 200
+page CouponMgmt/AddCoupon 200
+page CouponMgmt/UpdateCoupon/1 200
+get BookMgmt/GetBookInfo?id=1 200 1 
+get CategoryMgmt/GetCategoryInfo?id=1 200 1 
+get AuthorMgmt/GetAuthorInfo?id=1 200 1 
+get PublisherMgmt/GetPublisherInfo?id=1 200 1 
+get OrderMgmt/GetOrderInfo?id=1 200 1 
+get OrderMgmt/GetPaymentMethods 200 1    
+get BookMgmt/GetDropdownData 200 1 
+get CustomerMgmt/GetProfile?id=8 200 1 
+get CustomerMgmt/GetProfile?id=8&edit=true 200 1 
+get CouponMgmt/GetInfo?id=1 200 200 
+get PaymentMethodMgmt/GetInfo?id=1 200 1 
+get CustomerMgmt/GetList 200 1 7
+get CouponMgmt/GetList 200 1 0
+get ReviewMgmt/GetList 200 1 202
+get PaymentMethodMgmt/GetList 200 1 4
+get Revenue/GetList 200 1 3
+get Revenue/GetList?from=2026-12&to=2026-01 200 200 
+get Revenue/GetList?from=2026-01&to=2026-12&q=2026&sortBy=Amount 200 1 3
+get ReviewMgmt/GetList?status=0&kind=5&sortBy=Label&page=2 200 1 82
+get CustomerMgmt/GetList?status=1&sortBy=Code&q=a 200 1 7
+get CouponMgmt/GetList?kind=PERCENT&sortBy=Used&q=a 200 1 0
+get PaymentMethodMgmt/GetList?sortBy=Active&q=a 200 1 3
+post BookMgmt/GetBookList 200 1 203
+filtered BookMgmt/GetBookList 200 1 133
+post CategoryMgmt/GetCategoryList 200 1 13
+filtered CategoryMgmt/GetCategoryList 200 1 2
+post AuthorMgmt/GetAuthorList 200 1 154
+filtered AuthorMgmt/GetAuthorList 200 1 113
+post PublisherMgmt/GetPublisherList 200 1 8
+filtered PublisherMgmt/GetPublisherList 200 1 1
+post OrderMgmt/GetOrderList 200 1 22
+filtered OrderMgmt/GetOrderList 200 1 22
+post Dashboard/GetDashboard 200 1 
+filtered Dashboard/GetDashboard 200 1 
+recent Dashboard/GetDashboard 200 1 
+stock Dashboard/GetDashboard 200 1 
+csrf BookMgmt/Insert 400
+csrf BookMgmt/Update 400
+csrf BookMgmt/Delete 400
+csrf CategoryMgmt/Insert 400
+csrf CategoryMgmt/Update 400
+csrf CategoryMgmt/Delete 400
+csrf AuthorMgmt/Insert 400
+csrf AuthorMgmt/Update 400
+csrf AuthorMgmt/Delete 400
+csrf PublisherMgmt/Insert 400
+csrf PublisherMgmt/Update 400
+csrf PublisherMgmt/Delete 400
+csrf BookMgmt/Upload 400
+csrf OrderMgmt/Update 400
+csrf CustomerMgmt/Update 400
+csrf CustomerMgmt/Delete 400
+csrf PaymentMethodMgmt/Save 400
+csrf CouponMgmt/Save 400
+csrf ReviewMgmt/Save 400
+anon Dashboard/Dashboard 401
+anon BookMgmt/BookList 401
+anon CategoryMgmt/CategoryList 401
+anon AuthorMgmt/AuthorList 401
+anon PublisherMgmt/PublisherList 401
+anon OrderMgmt/OrderList 401
+anon CustomerMgmt/CustomerList 401
+anon CouponMgmt/CouponList 401
+anon PaymentMethodMgmt/PaymentMethodList 401
+anon ReviewMgmt/ReviewList 401
+anon Revenue/Revenue 401
+script admin-ajax.js 200
+script admin-common.js 200
+script admin-directory.js 200
+script admin-notification.js 200
+script admin-pagination.js 200
+script author.js 200
+script book.js 200
+script category.js 200
+script coupon.js 200
+script customer.js 200
+script dashboard.js 200
+script order.js 200
+script payment-method.js 200
+script publisher.js 200
+script revenue.js 200
+script review.js 200
+get CustomerMgmt/GetList 401

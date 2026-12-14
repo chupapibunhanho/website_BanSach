@@ -28,6 +28,8 @@ namespace webstie_BanSach.Business
         {
             public List<BookListItemDto> Items { get; set; }
             public int CurrentPage { get; set; }
+            public int Page => CurrentPage;
+            public int PageSize => BookMgmt_ctrl.PageSize;
             public int TotalPages { get; set; }
             public int TotalRecords { get; set; }
         }

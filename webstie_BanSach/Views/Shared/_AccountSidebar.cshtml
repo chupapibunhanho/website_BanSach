@@ -1,4 +1,4 @@
-@{
+﻿@{
     var customer = User as webstie_BanSach.Security.CustomerPrincipal;
     var name = customer == null ? "" : customer.DisplayName;
     var isPassword = string.Equals((ViewContext.RouteData.Values["action"] ?? "").ToString(), "ChangePassword", StringComparison.OrdinalIgnoreCase);
@@ -7,7 +7,7 @@
     var isOrders = string.Equals((ViewContext.RouteData.Values["controller"] ?? "").ToString(), "OrderHistory", StringComparison.OrdinalIgnoreCase);
 }
 <aside class="profile-sidebar" aria-label="Tài khoản khách hàng">
-    <div class="profile-sidebar__identity"><span class="profile-avatar">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(name)</span><div><small>Tài khoản của</small><strong>@name</strong></div></div>
+    <div class="profile-sidebar__identity"><span class="profile-avatar">@webstie_BanSach.Controllers.CustomerDisplay.InitialOf(name)</span><div><small>Tài khoản của</small><strong>@name</strong></div></div>
     <nav class="profile-nav" aria-label="Menu tài khoản">
         <a class="@(isPassword || isAddress || isVoucher || isOrders ? "" : "profile-nav__active")" aria-current="@(isPassword || isAddress || isVoucher || isOrders ? null : "page")" href="@Url.Action("Profile", "Account")"><i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân</a>
         <a class="@(isPassword ? "profile-nav__active" : "")" aria-current="@(isPassword ? "page" : null)" href="@Url.Action("ChangePassword", "Account")"><i class="bi bi-key" aria-hidden="true"></i> Đổi mật khẩu</a>

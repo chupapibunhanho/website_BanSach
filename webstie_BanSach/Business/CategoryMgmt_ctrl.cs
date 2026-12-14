@@ -22,6 +22,8 @@ namespace webstie_BanSach.Business
         {
             public List<CategoryListItemDto> Items { get; set; }
             public int CurrentPage { get; set; }
+            public int Page => CurrentPage;
+            public int PageSize => CategoryMgmt_ctrl.PageSize;
             public int TotalPages { get; set; }
             public int TotalRecords { get; set; }
         }
@@ -161,7 +163,7 @@ namespace webstie_BanSach.Business
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
-                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
+                        ParentId = category.ParentId,
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -222,6 +224,7 @@ namespace webstie_BanSach.Business
 
                     var category = new Category
                     {
+                        ParentId = parentId,
                         CategoryCode = categoryCode,
                         Name = name,
                         IsDeleted = false,
@@ -237,14 +240,14 @@ namespace webstie_BanSach.Business
                         return result;
                     }
                     db.SubmitChanges();
-                    db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
+
 
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Thêm danh mục thành công";
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
-                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
+                        ParentId = category.ParentId,
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -298,8 +301,9 @@ namespace webstie_BanSach.Business
                     }
 
                     category.CategoryCode = categoryCode;
+                    category.ParentId = parentId;
                     category.Name = name;
-                    if (isDeleted && (db.Books.Any(x => x.CategoryId == categoryId) || db.ExecuteQuery<int>("SELECT COUNT(*) FROM dbo.Categories WHERE ParentId={0} AND IsDeleted=0",categoryId).Single() > 0))
+                    if (isDeleted && (db.Books.Any(x => x.CategoryId == categoryId) || db.Categories.Any(c => c.ParentId == categoryId && !c.IsDeleted)))
                     {
                         result.ErrCode = (int)EnumErrCode.DataConflict;
                         result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
@@ -316,14 +320,14 @@ namespace webstie_BanSach.Business
                         return result;
                     }
                     db.SubmitChanges();
-                    db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
+
 
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Cập nhật danh mục thành công";
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
-                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
+                        ParentId = category.ParentId,
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -364,7 +368,7 @@ namespace webstie_BanSach.Business
                         return result;
                     }
 
-                    if ((db.Books.Any(x => x.CategoryId == categoryId) || db.ExecuteQuery<int>("SELECT COUNT(*) FROM dbo.Categories WHERE ParentId={0} AND IsDeleted=0",categoryId).Single() > 0))
+                    if ((db.Books.Any(x => x.CategoryId == categoryId) || db.Categories.Any(c => c.ParentId == categoryId && !c.IsDeleted)))
                     {
                         result.ErrCode = (int)EnumErrCode.DataConflict;
                         result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";

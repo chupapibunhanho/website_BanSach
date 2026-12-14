@@ -1,10 +1,9 @@
-@model webstie_BanSach.ViewModels.BookListViewModel
-@{ ViewBag.Title = "Danh mục sách"; }
+﻿@{ ViewBag.Title = "Danh mục sách"; }
 @section styles {
     <link rel="stylesheet" href="@Url.Content("~/Content/home-components.css")" />
     <link rel="stylesheet" href="@Url.Content("~/Content/book-index.css")" />
 }
-<div id="book-list-region" aria-live="polite">@Html.Partial("_BookListContent", Model)</div>
+<div id="book-list-region" aria-live="polite">@Html.Partial("_BookListContent")</div>
 <div id="book-load-error" class="alert alert-warning d-none" role="alert">Không thể tải danh sách sách. <button type="button" class="btn btn-sm btn-outline-secondary" id="book-load-retry">Thử lại</button></div>
 <div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewTitle" aria-hidden="true" data-quick-url="@Url.Action("QuickView", "Book")">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
@@ -12,4 +11,4 @@
         <div class="modal-body" id="quickViewBody"></div>
     </div></div>
 </div>
-@section scripts { <script src="@Url.Content("~/Scripts/book-index.js")"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/book-index.js")"></script> }

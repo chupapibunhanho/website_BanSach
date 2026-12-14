@@ -1,5 +1,4 @@
-﻿@model webstie_BanSach.Business.BookMgmt_ctrl.BookDropdownDataDto
-@{
+﻿@{
     ViewBag.Title = "Danh sách sách";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
@@ -20,20 +19,12 @@
                     </div>
                     <div class="col-md-2">
                         <select id="ddlCategory" class="form-select"><option value="">Tất cả danh mục</option>
-                            @if (Model != null) {
-                                foreach (var option in Model.Categories) {
-                                    <option value="@option.Id">@option.Name</option>
-                                }
-                            }
+
                         </select>
                     </div>
                     <div class="col-md-2">
                         <select id="ddlPublisher" class="form-select"><option value="">Tất cả NXB</option>
-                            @if (Model != null) {
-                                foreach (var option in Model.Publishers) {
-                                    <option value="@option.Id">@option.Name</option>
-                                }
-                            }
+
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -83,115 +74,11 @@
 </div>
 
 @section scripts {
+    <script data-page="BookList" src="~/Scripts/Admin/book.js"></script>
 <style>
     th.sortable { cursor:pointer; user-select:none; white-space:nowrap; }
     th.sortable .sort-indicator { font-size:.8em; color:#888; margin-left:4px; }
     th.sortable.active .sort-indicator { color:#0d6efd; }
 </style>
-<script>
-(function () {
-    var currentPage = 1, sortBy = 'UpdatedAtUtc', sortDir = 'desc';
-    function escapeHtml(text) { return $('<div/>').text(text == null ? '' : text).html(); }
-    function formatPrice(v) { return Number(v || 0).toLocaleString('vi-VN'); }
-    function updateSortIndicators(){ $('th.sortable').removeClass('active').each(function(){ var col=$(this).data('sort'), ind=$(this).find('.sort-indicator'); if(col===sortBy){$(this).addClass('active'); ind.text(sortDir==='asc'?'▲':'▼');} else {ind.text('↕');} }); }
 
-    function loadData(page) {
-        currentPage = page || 1;
-        loadAdminTable('#bookTableBody', {
-            url: '@Url.Action("GetBookList","BookMgmt")',
-            type: 'POST',
-            data: {
-                keyword: $('#txtKeyword').val(),
-                categoryId: $('#ddlCategory').val() || null,
-                publisherId: $('#ddlPublisher').val() || null,
-                status: $('#ddlStatus').val(),
-                page: currentPage,
-                sortBy: sortBy,
-                sortDir: sortDir
-            },
-            success: function (res) {
-
-                if (!res || res.ErrCode !== 1 || !res.Data) {
-                    var errText = (res && res.ErrDesc ? res.ErrDesc : 'Không thể tải dữ liệu') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');
-                    $('#bookTableBody').html('<tr><td colspan="11" class="text-center text-danger">' + escapeHtml(errText) + '</td></tr>');
-                    $('#pagination').empty(); $('#pagingInfo').text(''); return;
-                }
-                renderTable(res.Data.Items || []);
-                renderPaging(res.Data);
-            },
-            error: function (xhr, status, error) {
-                console.error('[BookMgmt] GetBookList error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-                $('#bookTableBody').html('<tr><td colspan="11" class="text-center text-danger">Có lỗi xảy ra khi tải dữ liệu [HTTP ' + xhr.status + ' ' + error + ']</td></tr>');
-                $('#pagination').empty(); $('#pagingInfo').text('');
-            }
-        });
-    }
-
-    function renderTable(items) {
-        if (!items.length) { $('#bookTableBody').html('<tr><td colspan="11" class="text-center text-muted">Không có sách phù hợp.</td></tr>'); return; }
-        var rows = [];
-        $.each(items, function (_, item) {
-            var badge = item.IsDeleted ? '<span class="badge text-bg-secondary">Đã xóa</span>'
-                : (item.Active ? '<span class="badge text-bg-success">Đang bán</span>' : '<span class="badge text-bg-warning">Ngừng bán</span>');
-            var delBtn = item.IsDeleted ? '' : '<button type="button" class="btn btn-sm btn-outline-danger btn-delete" data-id="' + item.BookId + '" data-name="' + escapeHtml(item.Title) + '">Xóa</button>';
-            var cover = item.CoverUrl ? '<img loading="lazy" decoding="async" src="' + escapeHtml(item.CoverUrl) + '" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:4px;" class="border" />'
-                : '<div class="border bg-light d-flex align-items-center justify-content-center text-muted" style="width:40px;height:56px;border-radius:4px;"><i class="bi bi-image"></i></div>';
-            rows.push('<tr>' +
-                '<td>' + item.BookId + '</td>' +
-                '<td>' + escapeHtml(item.ISBN13) + '</td>' +
-                '<td>' + cover + '</td>' +
-                '<td>' + escapeHtml(item.Title) + '</td>' +
-                '<td>' + escapeHtml(item.CategoryName) + '</td>' +
-                '<td>' + escapeHtml(item.PublisherName) + '</td>' +
-                '<td class="text-end">' + formatPrice(item.Price) + '</td>' +
-                '<td class="text-end">' + item.Stock + '</td>' +
-                '<td>' + badge + '</td>' +
-                '<td>' + escapeHtml(item.UpdatedAtUtc) + '</td>' +
-                '<td><a class="btn btn-sm btn-outline-primary me-1" href="@Url.Action("UpdateBook","BookMgmt")?id=' + item.BookId + '">Sửa</a>' + delBtn + '</td>' +
-            '</tr>');
-        });
-        $('#bookTableBody').html(rows.join(''));
-    }
-
-    function renderPaging(data) {
-        var totalRecords = data.TotalRecords || 0, current = data.CurrentPage || 1, totalPages = data.TotalPages || 1;
-        $('#pagingInfo').text('Tổng: ' + totalRecords + ' sách | Trang ' + current + '/' + totalPages);
-        var html = [];
-        html.push('<li class="page-item' + (current <= 1 ? ' disabled' : '') + '"><a class="page-link" href="#" data-page="' + (current - 1) + '">Trước</a></li>');
-        for (var i = Math.max(1, current - 2); i <= Math.min(totalPages, current + 2); i++) {
-            html.push('<li class="page-item' + (i === current ? ' active' : '') + '"><a class="page-link" href="#" data-page="' + i + '">' + i + '</a></li>');
-        }
-        html.push('<li class="page-item' + (current >= totalPages ? ' disabled' : '') + '"><a class="page-link" href="#" data-page="' + (current + 1) + '">Sau</a></li>');
-        $('#pagination').html(html.join(''));
-    }
-
-    $('#btnSearch').on('click', function () { loadData(1); });
-    $('#btnReset').on('click', function () { $('#txtKeyword').val(''); $('#ddlCategory').val(''); $('#ddlPublisher').val(''); $('#ddlStatus').val('active'); loadData(1); });
-    $('#txtKeyword').on('keypress', function (e) { if (e.which === 13) loadData(1); });
-    $('#ddlCategory,#ddlPublisher,#ddlStatus').on('change', function () { loadData(1); });
-    $('th.sortable').on('click', function () { var col=$(this).data('sort'); if(sortBy===col){sortDir=sortDir==='asc'?'desc':'asc';} else {sortBy=col; sortDir='asc';} updateSortIndicators(); loadData(1); });
-    $('#pagination').on('click', 'a.page-link', function (e) { e.preventDefault(); var p = parseInt($(this).data('page'), 10); if (p > 0) loadData(p); });
-
-    $('#bookTableBody').on('click', '.btn-delete', function () {
-        var id = $(this).data('id'), name = $(this).data('name');
-        if (!confirm('Bạn có chắc muốn xóa sách "' + name + '"?')) return;
-        $.ajax({
-            url: '@Url.Action("Delete","BookMgmt")', type: 'POST', data: { id: id },
-            success: function (res) {
-                console.log('[BookMgmt] Delete response:', res);
-                if (res && res.ErrCode === 1) { showToast(res.ErrDesc || 'Xóa sách thành công', 'success'); loadData(currentPage); }
-                else { showToast((res && res.ErrDesc ? res.ErrDesc : 'Xóa sách thất bại') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : ''), 'error'); }
-            },
-            error: function (xhr, status, error) {
-                console.error('[BookMgmt] Delete error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-                showToast('Có lỗi xảy ra khi xóa sách [HTTP ' + xhr.status + ' ' + error + ']', 'error');
-            }
-        });
-    });
-
-
-    updateSortIndicators();
-    loadData(1);
-})();
-</script>
 }

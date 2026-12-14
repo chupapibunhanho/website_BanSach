@@ -1,0 +1,13 @@
+﻿@model webstie_BanSach.Business.ManagementRow
+<label class="mb-3">Loại giảm
+    <select class="form-select" name="label">
+        <option value="PERCENT">Phần trăm</option>
+        <option value="AMOUNT" selected="@(Model.Label == "AMOUNT")">Số tiền (đ)</option>
+    </select>
+</label>
+<label class="mb-3">Mức giảm
+    <input class="form-control" name="amount" type="number" step="0.01" min="0.01" required value="@Model.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+</label>
+<label class="mb-3">Số lượt tối đa (đã dùng <span id="used">@Model.Used</span>)
+    <input class="form-control" name="limit" type="number" min="@Model.Used" value="@Model.Limit" placeholder="Để trống nếu không giới hạn" />
+</label>

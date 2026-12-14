@@ -1,7 +1,9 @@
+﻿@{
+    var displayBooks = (System.Collections.Generic.List<ViewDataDictionary>)ViewData["Books"];
+}
 @using System.Linq
-@model IEnumerable<webstie_BanSach.Models.Book>
 
-@foreach (var book in Model ?? Enumerable.Empty<webstie_BanSach.Models.Book>())
+@foreach (var book in displayBooks)
 {
     <div class="col">
         @Html.Partial("_BookCard", book)

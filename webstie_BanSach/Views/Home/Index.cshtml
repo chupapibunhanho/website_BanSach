@@ -1,15 +1,14 @@
-@model System.Collections.Generic.IReadOnlyList<webstie_BanSach.Models.Book>
-@{ ViewBag.Title = "Trang chủ"; }
+﻿@{ ViewBag.Title = "Trang chủ"; }
 @section styles {
     <link rel="stylesheet" href="@Url.Content("~/Content/home.css")" />
     <link rel="stylesheet" href="@Url.Content("~/Content/home-components.css")" />
 }
 <div class="homepage">
-    @Html.Partial("Partials/_HeroCarousel", Model)
+    @Html.Partial("Partials/_HeroCarousel")
     @Html.Partial("Partials/_BestSellers")
     @Html.Partial("Partials/_Categories")
     @Html.Partial("Partials/_Newest")
 </div>
 @section scripts {
-    <script src="@Url.Content("~/Scripts/home.js")"></script>
+    <script src="@Url.Content("~/Scripts/Customer/home.js")"></script>
 }

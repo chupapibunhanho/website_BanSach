@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Data.SqlClient;
 using System.Transactions;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers
 {
@@ -30,7 +30,7 @@ namespace webstie_BanSach.Controllers
             else context.Result = new HttpStatusCodeResult(signedIn ? 403 : 401);
         }
 
-        [HttpGet] public ActionResult Index() { var selected=Session["cart-voucher"] as VoucherSelection; ViewBag.CartVoucherCode=selected!=null && selected.UserId==CurrentId ? selected.Code : ""; return View(service.Get(CurrentId)); }
+        [HttpGet] public ActionResult Index() { var selected=Session["cart-voucher"] as VoucherSelection; ViewBag.CartVoucherCode=selected!=null && selected.UserId==CurrentId ? selected.Code : ""; return View().WithFields(new ViewDataDictionary { { "Lines", service.Get(CurrentId)?.Select(row => (Id: row.Id, Quantity: row.Quantity, BookId: row.BookId, Price: row.Price, Stock: row.Stock, Authors: row.Authors, Title: row.Title, CoverUrl: row.CoverUrl, Available: row.Available)).ToList() } }); }
         [HttpGet] public ActionResult Summary() { return Json(new { count = service.Count(CurrentId) }, JsonRequestBehavior.AllowGet); }
         [HttpGet] public ActionResult Items() { return Json(new { lines = service.Get(CurrentId) }, JsonRequestBehavior.AllowGet); }
 

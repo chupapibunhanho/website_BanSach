@@ -1,18 +1,29 @@
-@model webstie_BanSach.ViewModels.AddressRequest
-@{ var editing=Model.AddressId.HasValue; ViewBag.Title=editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới"; Layout="~/Views/Shared/_Layout.cshtml"; }
+﻿@{
+    var displayAddressId = (long?)ViewData["AddressId"];
+    var displayVersion = (string)ViewData["Version"];
+    var displayFromCheckout = (bool)ViewData["FromCheckout"];
+    var displayRecipientName = (string)ViewData["RecipientName"];
+    var displayPhoneNumber = (string)ViewData["PhoneNumber"];
+    var displayCity = (string)ViewData["City"];
+    var displayWard = (string)ViewData["Ward"];
+    var displayAddressLine1 = (string)ViewData["AddressLine1"];
+    var displayPostalCode = (string)ViewData["PostalCode"];
+    var displayIsDefault = (bool)ViewData["IsDefault"];
+}
+@{ var editing=displayAddressId.HasValue; ViewBag.Title=editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới"; Layout="~/Views/Shared/_Layout.cshtml"; }
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/account-profile.css")?v=1"/><link rel="stylesheet" href="@Url.Content("~/Content/account-address.css")?v=1"/> }
 <div class="profile-page address-page">@Html.Partial("_AccountSidebar")<section class="profile-card"><h1>@ViewBag.Title</h1><p class="profile-muted">Nhập thông tin người nhận và địa chỉ giao hàng.</p>
 @using(Html.BeginForm("SaveAddress","Account",FormMethod.Post,new{id="address-form"})){
-    @Html.AntiForgeryToken() @Html.HiddenFor(m=>m.AddressId) @Html.HiddenFor(m=>m.Version) @Html.HiddenFor(m=>m.FromCheckout)
+    @Html.AntiForgeryToken() @Html.Hidden("AddressId", displayAddressId) @Html.Hidden("Version", displayVersion) @Html.Hidden("FromCheckout", displayFromCheckout)
     @Html.ValidationSummary(true,"",new{@class="profile-errors",role="alert"})
-    <div class="address-form-grid"><div><label for="RecipientName">Họ và tên người nhận *</label>@Html.TextBoxFor(m=>m.RecipientName,new{@class="profile-input",required="required",autocomplete="name"})@Html.ValidationMessageFor(m=>m.RecipientName,"",new{@class="profile-errors"})</div><div><label for="PhoneNumber">Số điện thoại *</label>@Html.TextBoxFor(m=>m.PhoneNumber,new{@class="profile-input",required="required",type="tel",autocomplete="tel",pattern="(0[0-9]{9}|[+]84[0-9]{9})",title="Nhập số điện thoại Việt Nam hợp lệ.",placeholder="0xxxxxxxxx hoặc +84xxxxxxxxx"})@Html.ValidationMessageFor(m=>m.PhoneNumber,"",new{@class="profile-errors"})</div></div>
-    <label for="City">Tỉnh / Thành phố *</label>@Html.TextBoxFor(m=>m.City,new{@class="profile-input",required="required"})@Html.ValidationMessageFor(m=>m.City,"",new{@class="profile-errors"})
-    if(!editing){ <label for="Ward">Phường / Xã *</label>@Html.TextBoxFor(m=>m.Ward,new{@class="profile-input",required="required"})@Html.ValidationMessageFor(m=>m.Ward,"",new{@class="profile-errors"}) }
-    <label for="AddressLine1">@(editing ? "Địa chỉ đầy đủ, gồm phường / xã *" : "Địa chỉ cụ thể *")</label>@Html.TextBoxFor(m=>m.AddressLine1,new{@class="profile-input",required="required",autocomplete="street-address"})@Html.ValidationMessageFor(m=>m.AddressLine1,"",new{@class="profile-errors"})
+    <div class="address-form-grid"><div><label for="RecipientName">Họ và tên người nhận *</label>@Html.TextBox("RecipientName", displayRecipientName,new{@class="profile-input",required="required",autocomplete="name"})@Html.ValidationMessage("RecipientName","",new{@class="profile-errors"})</div><div><label for="PhoneNumber">Số điện thoại *</label>@Html.TextBox("PhoneNumber", displayPhoneNumber,new{@class="profile-input",required="required",type="tel",autocomplete="tel",pattern="(0[0-9]{9}|[+]84[0-9]{9})",title="Nhập số điện thoại Việt Nam hợp lệ.",placeholder="0xxxxxxxxx hoặc +84xxxxxxxxx"})@Html.ValidationMessage("PhoneNumber","",new{@class="profile-errors"})</div></div>
+    <label for="City">Tỉnh / Thành phố *</label>@Html.TextBox("City", displayCity,new{@class="profile-input",required="required"})@Html.ValidationMessage("City","",new{@class="profile-errors"})
+    if(!editing){ <label for="Ward">Phường / Xã *</label>@Html.TextBox("Ward", displayWard,new{@class="profile-input",required="required"})@Html.ValidationMessage("Ward","",new{@class="profile-errors"}) }
+    <label for="AddressLine1">@(editing ? "Địa chỉ đầy đủ, gồm phường / xã *" : "Địa chỉ cụ thể *")</label>@Html.TextBox("AddressLine1", displayAddressLine1,new{@class="profile-input",required="required",autocomplete="street-address"})@Html.ValidationMessage("AddressLine1","",new{@class="profile-errors"})
     if(editing){ <p class="profile-muted">Địa chỉ cũ được giữ nguyên dưới dạng văn bản đầy đủ; vui lòng giữ phường / xã trong nội dung.</p> }
-    <label for="PostalCode">Mã bưu chính (không bắt buộc)</label>@Html.TextBoxFor(m=>m.PostalCode,new{@class="profile-input",inputmode="numeric",pattern="[0-9]{5,6}",title="Mã bưu chính gồm 5 hoặc 6 chữ số."})@Html.ValidationMessageFor(m=>m.PostalCode,"",new{@class="profile-errors"})
-    <div class="address-checkbox"><label>@Html.CheckBoxFor(m=>m.IsDefault) Đặt làm địa chỉ giao hàng mặc định</label></div>
-    <div class="profile-actions"><button class="profile-primary" type="submit">Lưu địa chỉ</button><a class="profile-secondary address-cta" href="@(Model.FromCheckout ? Url.Action("Index","Checkout") : Url.Action("AddressList","Account"))">Hủy</a></div>
+    <label for="PostalCode">Mã bưu chính (không bắt buộc)</label>@Html.TextBox("PostalCode", displayPostalCode,new{@class="profile-input",inputmode="numeric",pattern="[0-9]{5,6}",title="Mã bưu chính gồm 5 hoặc 6 chữ số."})@Html.ValidationMessage("PostalCode","",new{@class="profile-errors"})
+    <div class="address-checkbox"><label>@Html.CheckBox("IsDefault", displayIsDefault) Đặt làm địa chỉ giao hàng mặc định</label></div>
+    <div class="profile-actions"><button class="profile-primary" type="submit">Lưu địa chỉ</button><a class="profile-secondary address-cta" href="@(displayFromCheckout ? Url.Action("Index","Checkout") : Url.Action("AddressList","Account"))">Hủy</a></div>
 }
 </section></div>
-@section scripts { <script src="@Url.Content("~/Scripts/account-address.js")?v=1"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/account-address.js")?v=1"></script> }

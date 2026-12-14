@@ -1,9 +1,9 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers {
     public sealed class WishlistController : Controller {
@@ -19,7 +19,7 @@ namespace webstie_BanSach.Controllers {
         }
         [HttpGet] public ActionResult Index(string q=null,string sort="new",int page=1) {
             if(!ModelState.IsValid || (q ?? "").Length>200) return new HttpStatusCodeResult(400);
-            return View(service.Get(CurrentId,q,sort,page));
+            return View().WithFields(CustomerDisplay.Fields(service.Get(CurrentId,q,sort,page)));
         }
         [HttpGet] public ActionResult Status(long[] ids) {
             ids=ids ?? new long[0]; if(!ModelState.IsValid || ids.Length>200 || ids.Any(x=>x<=0)) return new HttpStatusCodeResult(400);

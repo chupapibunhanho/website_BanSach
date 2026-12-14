@@ -1,8 +1,8 @@
-using System;
+﻿using System;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers {
     public sealed class ReviewController : Controller {
@@ -15,7 +15,7 @@ namespace webstie_BanSach.Controllers {
         }
         [HttpGet] public ActionResult Write(long? id) {
             if(!id.HasValue || id<=0)return HttpNotFound();
-            try {var model=new ReviewService().Get(long.Parse(User.Identity.Name),id.Value);return model==null?(ActionResult)HttpNotFound():View(model);}
+            try {var model=new ReviewService().Get(long.Parse(User.Identity.Name),id.Value);return model==null?(ActionResult)HttpNotFound():View().WithFields(CustomerDisplay.Fields(model));}
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException){Response.StatusCode=503;Response.TrySkipIisCustomErrors=true;return Content("Không thể tải biểu mẫu đánh giá. Vui lòng thử lại.");}
         }
         [HttpPost,ValidateAntiForgeryToken] public ActionResult Write(long? id,int? rating,string title,string comment) {
@@ -28,7 +28,7 @@ namespace webstie_BanSach.Controllers {
             } catch(System.Data.SqlClient.SqlException ex) when(ex.Number==2601 || ex.Number==2627) {ModelState.AddModelError("","Bạn đã có đánh giá cho sách này.");}
             catch(InvalidOperationException ex) {ModelState.AddModelError("",ex.Message);}
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Transactions.TransactionException || ex is TimeoutException){ModelState.AddModelError("","Không thể lưu đánh giá lúc này. Vui lòng thử lại.");}
-            try {var model=new ReviewService().Get(userId,id.Value);if(model==null)return HttpNotFound();model.Rating=rating??0;model.Title=title;model.Comment=comment;return View(model);}
+            try {var model=new ReviewService().Get(userId,id.Value);if(model==null)return HttpNotFound();model.Rating=rating??0;model.Title=title;model.Comment=comment;return View().WithFields(CustomerDisplay.Fields(model));}
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException){Response.StatusCode=503;Response.TrySkipIisCustomErrors=true;return Content("Không thể tải biểu mẫu đánh giá. Vui lòng thử lại.");}
         }
     }

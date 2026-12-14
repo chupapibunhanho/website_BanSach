@@ -1,3 +1,5 @@
-@model System.Collections.Generic.IEnumerable<webstie_BanSach.Models.Book>
+﻿@{
+    var displayBooks = (System.Collections.Generic.List<ViewDataDictionary>)ViewData["Books"];
+}
 @{ ViewData["EnableQuickView"] = true; }
-<div class="detail-book-grid">@foreach (var book in Model) { @Html.Partial("_BookCard", book) }</div>
+<div class="detail-book-grid">@foreach (var book in displayBooks) { @Html.Partial("_BookCard", book) }</div>

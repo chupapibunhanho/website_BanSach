@@ -1,19 +1,22 @@
-@model System.Collections.Generic.IList<webstie_BanSach.Services.CartLine>
+﻿@{
+    var displayLines = (System.Collections.Generic.List<(long Id, int Quantity, long BookId, decimal Price, int Stock, string Authors, string Title, string CoverUrl, bool Available)>)ViewData["Lines"];
+}
 @{ ViewBag.Title = "Giỏ hàng"; }
+@if (Request.IsAjaxRequest() && Request.Headers["X-Customer-Region"] != null) { Layout = null; }
 <div class="cart-page" id="cart-page" data-selection-key="cart-selection-@User.Identity.Name">
     <h1>Giỏ hàng của bạn</h1>
     <div id="cart-status" role="status" aria-live="polite"></div>
-    <div class="cart-empty" id="cart-empty" @(Model.Count > 0 ? "hidden" : "")>
+    <div class="cart-empty" id="cart-empty" @(displayLines.Count > 0 ? "hidden" : "")>
         <i class="bi bi-bag" aria-hidden="true"></i><h2>Giỏ hàng của bạn đang trống</h2>
         <p>Hãy khám phá những cuốn sách dành cho bạn.</p><a class="btn btn-primary" href="@Url.Action("Index", "Book")">Khám phá sách</a>
     </div>
-    <div class="cart-columns" id="cart-columns" @(Model.Count == 0 ? "hidden" : "")>
+    <div class="cart-columns" id="cart-columns" @(displayLines.Count == 0 ? "hidden" : "")>
         <section class="cart-list" aria-label="Sản phẩm trong giỏ">
             <div class="cart-list-head"><label><input type="checkbox" id="cart-select-all" /> Chọn tất cả</label>
                 <button type="button" class="cart-link" id="cart-delete-selected">Xóa đã chọn</button></div>
             <p id="cart-counts"></p>
             <div id="cart-lines">
-                @foreach (var item in Model) {
+                @foreach (var item in displayLines) {
                     var valid = item.Available && item.Stock > 0 && item.Quantity <= item.Stock;
                     <article class="cart-line" data-id="@item.Id" data-book="@item.BookId" data-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-stock="@item.Stock" data-available="@item.Available.ToString().ToLowerInvariant()" data-quantity="@item.Quantity">
                         <input class="cart-select" type="checkbox" aria-label="Chọn @item.Title" @(valid ? "checked" : "disabled") />
@@ -31,8 +34,8 @@
                 }
             </div>
         </section>
-        <aside class="cart-summary"><h2>Tóm tắt đơn hàng</h2><p><span>Sản phẩm được chọn</span><strong id="cart-selected-count">0</strong></p><p><span>Tổng tiền sách</span><strong id="cart-subtotal">0 ₫</strong></p>@Html.Partial("_VoucherPanel",new webstie_BanSach.Services.VoucherPanelModel { Code=ViewBag.CartVoucherCode as string })<p><span>Giảm giá</span><strong id="cart-discount">0 ₫</strong></p><p><span>Phí vận chuyển</span><span>25.000 ₫ khi đặt hàng</span></p><p><strong>Tổng tiền sách tạm tính</strong><strong id="cart-total">0 ₫</strong></p><button type="button" class="btn btn-primary w-100" id="cart-checkout" disabled>Tiến hành thanh toán</button><a class="cart-link" href="@Url.Action("Index", "Book")">← Tiếp tục mua sắm</a></aside>
+        <aside class="cart-summary"><h2>Tóm tắt đơn hàng</h2><p><span>Sản phẩm được chọn</span><strong id="cart-selected-count">0</strong></p><p><span>Tổng tiền sách</span><strong id="cart-subtotal">0 ₫</strong></p>@Html.Partial("_VoucherPanel", new ViewDataDictionary { { "Checkout", false }, { "Code", ViewBag.CartVoucherCode as string }, { "Discount", 0m }, { "Subtotal", 0m } })<p><span>Giảm giá</span><strong id="cart-discount">0 ₫</strong></p><p><span>Phí vận chuyển</span><span>25.000 ₫ khi đặt hàng</span></p><p><strong>Tổng tiền sách tạm tính</strong><strong id="cart-total">0 ₫</strong></p><button type="button" class="btn btn-primary w-100" id="cart-checkout" disabled>Tiến hành thanh toán</button><a class="cart-link" href="@Url.Action("Index", "Book")">← Tiếp tục mua sắm</a></aside>
     </div>
 </div>
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/voucher.css")?v=fix-20261211"/> }
-@section scripts { <script src="@Url.Content("~/Scripts/voucher.js")?v=fix-20261211"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/voucher.js")?v=fix-20261211"></script> }

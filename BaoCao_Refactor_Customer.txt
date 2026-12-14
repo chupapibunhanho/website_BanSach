@@ -1,0 +1,260 @@
+﻿WEBBANSACH | BÁO CÁO REFACTOR CUSTOMER
+Nhánh main local • Phạm vi dự án webstie_BanSach • 14/12/2026
+
+1. KẾT QUẢ VÀ PHẠM VI
+Trước đây 9 Controller bán hàng dùng lẫn Services và truy vấn trực tiếp. Một số trang dùng @model và Model để dựng giao diện. JavaScript nằm ở gốc Scripts. Sau thay đổi, Controller tiếp nhận HTTP, kiểm tra đầu vào, phối hợp phiên và chuyển việc đọc ghi sang Business. Business dùng DataContext hiện có. Không tạo bảng hoặc lớp repository mới.
+Razor Customer không khai báo @model, không truy cập Model.* hoặc tham chiếu trực tiếp lớp Models/ViewModels. CustomerDisplay chọn trường hiển thị, chuyển qua ViewData và danh sách giá trị. Vẫn giữ model binding đầu vào, ModelState, DTO và DBML phía máy chủ. Tên khóa và kiểu dữ liệu giữa Controller và Razor phải được kiểm thử đồng bộ khi thêm trường.
+Giữ HTML ban đầu và PartialView ở các route hiện hữu. Các vùng động lấy HTML hoặc JSON qua jQuery. Chưa chuyển mọi lần tải đầu sang AJAX hoặc ép mọi phản hồi thành FunctResult<T> vì phải giữ hợp đồng hiện có.
+
+2. KIỂM TRA MÃ NGUỒN
+Đếm vị trí tạo mới DatabaseDataContext trong Controller, bao gồm helper nằm cùng file. Đây là số điểm khởi tạo trong mã, không phải số lượt SQL khi chạy.
+File                       Trước   Sau    Nghiệp vụ được tách
+HomeController                 4     0    Banner, danh mục, sách mới, bán chạy và cache
+BookController                 6     0    Tìm, lọc, phân trang, gợi ý, chi tiết, sách vừa xem
+AccountController              5     0    Xác thực, email, đăng ký, đặt lại mật khẩu
+CheckoutController             4     0    Thông tin đặt hàng và dữ liệu liên quan
+Cart, Wishlist, Voucher,
+Review, OrderHistory           0     0    Dùng lớp nghiệp vụ đã chuyển
+Tổng                          19     0
+Ba ExecuteQuery trong BookController và một ExecuteCommand trong AccountController đã chuyển sang Business. Không cộng chồng chúng vào 19 vị trí trên. Không còn SubmitChanges, InsertOnSubmit, DeleteOnSubmit, ExecuteQuery hoặc ExecuteCommand trực tiếp tại Controller Customer.
+CustomerCache chuyển sang Business/Customer. Cache danh mục, tác giả, NXB và banner 60 giây, ID sách nổi bật 120 giây. Dùng BookFilterOption cho bộ lọc. Chưa đo tỷ lệ cache hit hoặc độ trễ cập nhật sau khi Admin sửa.
+
+3. LINQ TO SQL VÀ SQL GIỮ LẠI
+Các truy vấn LINQ đọc dữ liệu chuyển từ Controller sang Business. Không ghi nhận chuyển đổi SQL thuần sang LINQ trong đợt này. Không coi việc chuyển file là tối ưu câu SQL.
+- Book_ctrl giữ truy vấn đếm, ID theo trang, gợi ý để giữ collation, thứ tự và phân trang. WishlistService giữ snapshot, đếm và chọn ID theo bộ lọc. Cần đối chiếu kết quả tìm kiếm tiếng Việt khi chuyển sang LINQ.
+- Account_ctrl, ChangePasswordService và ProfileService giữ cập nhật có điều kiện và số dòng ảnh hưởng.
+- AddressService, CartService, ReviewService, WishlistService, VoucherService, OrderCancellationService, CheckoutOrderService và OrderLedger giữ khóa và cập nhật nguyên tử. Giữ truy vấn đọc phương thức thanh toán trong checkout và đối chiếu StockMovement trong OrderHistoryService để bảo toàn kết quả cũ. Hai truy vấn đọc này có thể xem xét chuyển riêng sau khi có kiểm thử tương đương.
+- Không thay đổi chính sách tồn kho, thanh toán, hủy đơn hoặc voucher. Chưa đo N+1 bằng SQL Profiler.
+
+4. ĐỐI CHIẾU KIẾN TRÚC
+Thành phần       Admin                  Customer                         Đánh giá
+Giao diện        Razor AdminLTE         Razor giao diện bán sách          Cùng cách dựng khung
+Tương tác        jQuery AJAX            jQuery AJAX và form MVC          Một phần
+Dữ liệu          JSON/FunctResult       JSON hiện có và PartialView      Khác định dạng
+Nghiệp vụ        Business               Business/Customer và Shared      Cùng phân tầng
+Truy vấn         LINQ và SQL cần thiết  LINQ và SQL hiện có              Cần rà thêm SQL đọc
+Phân quyền       RBAC hiện có           Cùng đăng nhập, kiểm tra vai trò Kiểm thử một phần
+
+Scripts/Customer/customer-common.js tập trung request, read, list, submit. Giảm lặp xử lý yêu cầu đọc cùng vùng, chặn gửi lặp, trạng thái nút và lỗi. Lọc danh sách lịch sử đơn và yêu thích dùng lại list, debounce khoảng 300 ms, hủy lượt đọc cũ cùng vùng. Chỉ gắn bộ lọc khi có form trên trang danh sách.
+Bổ sung hoặc điều chỉnh AJAX cho cập nhật hồ sơ, đặt mặc định và xóa địa chỉ, hủy đơn, làm mới vùng giỏ hàng và yêu thích. Duy trì AJAX trang chủ, sách, gợi ý, xem nhanh, đánh giá, voucher. Giữ điều hướng và form máy chủ cho xác thực, OTP, checkout, thêm/sửa địa chỉ và gửi đánh giá. Chưa đồng nhất toàn bộ CRUD qua AJAX.
+
+5. CẤU TRÚC VÀ FILE TÁC ĐỘNG
+Trước
+  Business/                 Admin
+  Controllers/              Customer và Admin
+  Services/                 18 file
+  Scripts/                  19 script Customer ở gốc và Scripts/Admin/
+Sau
+  Business/
+    Customer/               13 file chuyển và 5 file tách mới
+    Shared/                 OrderLedger.cs
+    Các file Admin          Giữ tại chỗ
+  Security/                 Thêm 3 file OTP và xác minh
+  Infrastructure/           EmailService.cs
+  Controllers/              Giữ route và thêm CustomerDisplay
+  Scripts/
+    Customer/               19 script chuyển và customer-common.js
+    Admin/                  Giữ nguyên
+  Views/                    Giữ vị trí cũ
+
+Đã loại bỏ thư mục Services sau di chuyển. Các đường dẫn nguồn trong bảng đã được loại bỏ, không xóa chức năng riêng. Đã cập nhật .csproj và tham chiếu. Business/OrderMgmt_ctrl.cs chỉ đổi tham chiếu OrderLedger. Không tính các thay đổi Admin có sẵn trước đợt này.
+
+18 FILE CŨ VÀ NAMESPACE ĐÍCH
+Services/AddressService.cs -> Business/Customer/AddressService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/CartService.cs -> Business/Customer/CartService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/ChangePasswordService.cs -> Business/Customer/ChangePasswordService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/CheckoutEmailVerification.cs -> Security/CheckoutEmailVerification.cs  |  webstie_BanSach.Services -> webstie_BanSach.Security
+Services/CheckoutHandoff.cs -> Business/Customer/CheckoutHandoff.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/CheckoutOrderService.cs -> Business/Customer/CheckoutOrderService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/CheckoutQuoteService.cs -> Business/Customer/CheckoutQuoteService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/EmailService.cs -> Infrastructure/EmailService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Infrastructure
+Services/OrderCancellationService.cs -> Business/Customer/OrderCancellationService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/OrderDetailService.cs -> Business/Customer/OrderDetailService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/OrderHistoryService.cs -> Business/Customer/OrderHistoryService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/OrderLedger.cs -> Business/Shared/OrderLedger.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Shared
+Services/PasswordResetOtp.cs -> Security/PasswordResetOtp.cs  |  webstie_BanSach.Services -> webstie_BanSach.Security
+Services/ProfileService.cs -> Business/Customer/ProfileService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/RegistrationOtp.cs -> Security/RegistrationOtp.cs  |  webstie_BanSach.Services -> webstie_BanSach.Security
+Services/ReviewService.cs -> Business/Customer/ReviewService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/VoucherService.cs -> Business/Customer/VoucherService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+Services/WishlistService.cs -> Business/Customer/WishlistService.cs  |  webstie_BanSach.Services -> webstie_BanSach.Business.Customer
+
+SCRIPT ĐÃ CHUYỂN
+Scripts/account-address.js -> Scripts/Customer/account-address.js
+Scripts/account-profile.js -> Scripts/Customer/account-profile.js
+Scripts/book-detail.js -> Scripts/Customer/book-detail.js
+Scripts/book-index.js -> Scripts/Customer/book-index.js
+Scripts/book-review.js -> Scripts/Customer/book-review.js
+Scripts/cart.js -> Scripts/Customer/cart.js
+Scripts/change-password-success.js -> Scripts/Customer/change-password-success.js
+Scripts/change-password.js -> Scripts/Customer/change-password.js
+Scripts/checkout.js -> Scripts/Customer/checkout.js
+Scripts/customer-search.js -> Scripts/Customer/customer-search.js
+Scripts/home.js -> Scripts/Customer/home.js
+Scripts/login.js -> Scripts/Customer/login.js
+Scripts/order-cancel.js -> Scripts/Customer/order-cancel.js
+Scripts/password-reset.js -> Scripts/Customer/password-reset.js
+Scripts/register.js -> Scripts/Customer/register.js
+Scripts/registration-otp.js -> Scripts/Customer/registration-otp.js
+Scripts/registration-success.js -> Scripts/Customer/registration-success.js
+Scripts/voucher.js -> Scripts/Customer/voucher.js
+Scripts/wishlist.js -> Scripts/Customer/wishlist.js
+
+FILE MỚI NGOÀI CÁC FILE CHUYỂN
+Business/Customer/Account_ctrl.cs
+Business/Customer/Book_ctrl.cs
+Business/Customer/CheckoutFlow.cs
+Business/Customer/CustomerCache.cs
+Business/Customer/Home_ctrl.cs
+Controllers/CustomerDisplay.cs
+Scripts/Customer/customer-common.js
+Ngoài dự án con có BaoCao_Refactor_Customer.txt.
+
+FILE SỬA TẠI CHỖ
+Business/OrderMgmt_ctrl.cs
+Controllers/AccountController.cs
+Controllers/BookController.cs
+Controllers/CartController.cs
+Controllers/CheckoutController.cs
+Controllers/HomeController.cs
+Controllers/OrderHistoryController.cs
+Controllers/ReviewController.cs
+Controllers/VoucherController.cs
+Controllers/WishlistController.cs
+ViewModels/BookListViewModel.cs
+Views/Account/AddressForm.cshtml
+Views/Account/AddressList.cshtml
+Views/Account/ChangePassword.cshtml
+Views/Account/ChangePasswordSuccess.cshtml
+Views/Account/ForgotPassword.cshtml
+Views/Account/Login.cshtml
+Views/Account/PasswordResetSuccess.cshtml
+Views/Account/Profile.cshtml
+Views/Account/Register.cshtml
+Views/Account/RegistrationSuccess.cshtml
+Views/Account/ResetPassword.cshtml
+Views/Account/VerifyPasswordReset.cshtml
+Views/Account/VerifyRegistration.cshtml
+Views/Book/Details.cshtml
+Views/Book/Index.cshtml
+Views/Book/_BookListContent.cshtml
+Views/Book/_BookSuggestions.cshtml
+Views/Book/_QuickView.cshtml
+Views/Book/_Reviews.cshtml
+Views/Cart/Index.cshtml
+Views/Checkout/Index.cshtml
+Views/Checkout/Success.cshtml
+Views/Home/Index.cshtml
+Views/Home/Partials/_BestSellersList.cshtml
+Views/Home/Partials/_CategoriesList.cshtml
+Views/Home/Partials/_HeroCarousel.cshtml
+Views/Home/Partials/_NewestList.cshtml
+Views/OrderHistory/Details.cshtml
+Views/OrderHistory/Index.cshtml
+Views/Review/Write.cshtml
+Views/Shared/_AccountSidebar.cshtml
+Views/Shared/_BookCard.cshtml
+Views/Shared/_CustomerHeader.cshtml
+Views/Shared/_Layout.cshtml
+Views/Shared/_PasswordResetStepper.cshtml
+Views/Shared/_RegistrationStepper.cshtml
+Views/Shared/_VoucherPanel.cshtml
+Views/Voucher/Index.cshtml
+Views/Wishlist/Index.cshtml
+webstie_BanSach.csproj
+
+6. KIỂM THỬ VÀ GIỚI HẠN
+- Bản cuối. MSBuild Debug và Release với MvcBuildViews=true đều trả mã 0. Node --check trên 20 file JS không báo lỗi. Quét View Customer gồm cả partial dùng chung không còn @model, Model.* hoặc namespace Models/ViewModels. Không thấy tham chiếu namespace Services cũ trong project web.
+- HTTP trên IIS Express trước lần gom hàm chữ cái avatar ở header, sidebar và hồ sơ. 65 dòng HTTP 200, bao gồm cả trang đích sau redirect. 11 trang Admin mở được, 7 API Admin trả ErrCode 1. Khách chưa đăng nhập gửi AJAX đến Dashboard nhận 401. Admin vào Cart, Wishlist và Profile nhận 403. Sau logout Dashboard trả 401. Tám POST thiếu token bị từ chối 400. Các ca sai bộ lọc và ID không tồn tại có kết quả 400 và 404. Không thấy HTTP 500 hoặc SQL Connection Timeout trong lượt này.
+- Sau chỉnh avatar, HTTP không chạy lại được. Cổng localhost:55706 từ chối kết nối. IIS Express báo 0x80070005 tại UlInitialize khi khởi động lại. Đây là lỗi khởi động máy chủ, không có kết quả SQL cho lần này. Cần kiểm tra lại avatar và phiên CUSTOMER khi IIS hoạt động.
+- Chưa kiểm thử phiên đăng nhập khách hàng thành công, CRUD ghi, đặt/hủy đơn thực, thanh toán, OTP/SMTP, tranh chấp đồng thời, Console/Network và so sánh giao diện trình duyệt. Không ghi thử lên database thật. Không chỉnh database, DBML, trigger, Web.config, cấu hình kết nối hay route. Không thực hiện commit, push hoặc đổi nhánh.
+- Hiệu năng trước/sau. Không có đo đối chứng cùng dữ liệu, không kết luận nhanh hơn. Cột số thứ hai sau mã HTTP trong log là kích thước phản hồi, không phải thời gian. Cần đo số request, số SQL, median và p95 trên cùng thao tác tìm kiếm, đổi trang, cập nhật giỏ với cache nóng và lạnh trên môi trường test.
+- Đề xuất commit sau khi nghiệm thu
+refactor(customer): unify Razor AJAX architecture and consolidate business layer
+
+PHỤ LỤC | LOG HTTP TRƯỚC LẦN CHỈNH AVATAR CUỐI
+Trang HTML ghi mã HTTP, độ dài và đường dẫn đích. API Admin ghi mã HTTP và ErrCode.
+/ 200 20756 /
+Book 200 76995 /Book
+Book/Details/1 200 39053 /Book/Details/1
+Account/Login 200 3747 /Account/Login
+Account/Register 200 6280 /Account/Register
+Account/ForgotPassword 200 2782 /Account/ForgotPassword
+Cart 200 3761 /Account/Login
+Wishlist 200 3765 /Account/Login
+OrderHistory 200 3769 /Account/Login
+Account/Profile 200 3772 /Account/Login
+Checkout 200 9865 /Checkout
+Voucher 200 3764 /Account/Login
+Home/BestSellersPartial 200 24746 /Home/BestSellersPartial
+Home/NewestPartial 200 24012 /Home/NewestPartial
+Home/CategoriesPartial 200 7188 /Home/CategoriesPartial
+Book?q=a&page=2 200 69454 /Book
+Book/Search?q=an 200 700 /Book/Search
+Book/QuickView?id=1 200 2190 /Book/QuickView
+Book/Reviews?id=1 200 978 /Book/Reviews
+Book/Recent?ids=1,2 200 5337 /Book/Recent
+Dashboard/Dashboard 401 0 /Dashboard/Dashboard
+Book?q=kinh&sort=price_asc 200 28519 /Book
+Book?minRating=5&stock=in 200 18309 /Book
+Book?minRating=8 400 4472 /Book
+Book?sort=bad 400 4469 /Book
+Book/Details/999999999 404 4853 /Book/Details/999999999
+Book/QuickView?id=999999999 404 4850 /Book/QuickView
+Book/Reviews?id=1&rating=6 400 4494 /Book/Reviews
+Book?sort=bestselling 200 67570 /Book
+Book?sort=rating 200 66819 /Book
+Book?categoryId=5 200 67945 /Book
+Book?publisherId=1 200 71064 /Book
+Book?authorId=1 200 20279 /Book
+Scripts/Customer/account-address.js 200 4189 /Scripts/Customer/account-address.js
+Scripts/Customer/account-profile.js 200 2762 /Scripts/Customer/account-profile.js
+Scripts/Customer/book-detail.js 200 5918 /Scripts/Customer/book-detail.js
+Scripts/Customer/book-index.js 200 7473 /Scripts/Customer/book-index.js
+Scripts/Customer/book-review.js 200 1495 /Scripts/Customer/book-review.js
+Scripts/Customer/cart.js 200 17405 /Scripts/Customer/cart.js
+Scripts/Customer/change-password-success.js 200 400 /Scripts/Customer/change-password-success.js
+Scripts/Customer/change-password.js 200 3556 /Scripts/Customer/change-password.js
+Scripts/Customer/checkout.js 200 12285 /Scripts/Customer/checkout.js
+Scripts/Customer/customer-common.js 200 6529 /Scripts/Customer/customer-common.js
+Scripts/Customer/customer-search.js 200 8361 /Scripts/Customer/customer-search.js
+Scripts/Customer/home.js 200 7633 /Scripts/Customer/home.js
+Scripts/Customer/login.js 200 4333 /Scripts/Customer/login.js
+Scripts/Customer/order-cancel.js 200 1672 /Scripts/Customer/order-cancel.js
+Scripts/Customer/password-reset.js 200 4743 /Scripts/Customer/password-reset.js
+Scripts/Customer/register.js 200 3561 /Scripts/Customer/register.js
+Scripts/Customer/registration-otp.js 200 3500 /Scripts/Customer/registration-otp.js
+Scripts/Customer/registration-success.js 200 387 /Scripts/Customer/registration-success.js
+Scripts/Customer/voucher.js 200 9430 /Scripts/Customer/voucher.js
+Scripts/Customer/wishlist.js 200 11190 /Scripts/Customer/wishlist.js
+no token Account/Login 400
+no token Account/Register 400
+no token Account/UpdateProfile 400
+no token Checkout/Place 400
+no token OrderHistory/Cancel 400
+no token Cart/Add 400
+no token Wishlist/Set 400
+no token Review/Write 400
+After login /Dashboard/Dashboard
+Dashboard/Dashboard 200 
+BookMgmt/BookList 200 
+CategoryMgmt/CategoryList 200 
+AuthorMgmt/AuthorList 200 
+PublisherMgmt/PublisherList 200 
+OrderMgmt/OrderList 200 
+CustomerMgmt/CustomerList 200 
+CouponMgmt/CouponList 200 
+PaymentMethodMgmt/PaymentMethodList 200 
+ReviewMgmt/ReviewList 200 
+Revenue/Revenue 200 
+Cart/Index 403 
+Wishlist/Index 403 
+Account/Profile 403 
+BookMgmt/GetBookInfo?id=1 200 1
+CustomerMgmt/GetList 200 1
+ReviewMgmt/GetList 200 1
+Revenue/GetList 200 1
+Dashboard/GetDashboard 200 1
+OrderMgmt/GetOrderList 200 1
+BookMgmt/GetBookList 200 1
+After logout 401

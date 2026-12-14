@@ -4,6 +4,7 @@ using System.Transactions;
 using System.Web.Helpers;
 using System.Web.Mvc;
 using webstie_BanSach.Models;
+using webstie_BanSach.Business;
 
 namespace webstie_BanSach.Controllers
 {
@@ -13,8 +14,22 @@ namespace webstie_BanSach.Controllers
         [HttpGet]
         public ActionResult Login() => RedirectToAction("Login", "Account");
     }
-    public sealed class AdminAccess : ActionFilterAttribute, IAuthorizationFilter
+    public sealed class AdminAccess : ActionFilterAttribute, IAuthorizationFilter, IExceptionFilter
     {
+        public void OnException(ExceptionContext ctx)
+        {
+            if (ctx.ExceptionHandled || !ctx.HttpContext.Request.IsAjaxRequest()) return;
+            System.Diagnostics.Trace.TraceError("Admin AJAX {0}", ctx.Exception.GetType().Name);
+            ctx.HttpContext.Response.StatusCode = 500;
+            ctx.HttpContext.Response.TrySkipIisCustomErrors = true;
+            ctx.Result = new JsonResult {
+                Data = new FunctResult<object> { ErrCode = (int)EnumErrCode.InternalServerError,
+                    ErrDesc = "Không thể xử lý yêu cầu. Vui lòng thử lại." },
+                JsonRequestBehavior = JsonRequestBehavior.AllowGet
+            };
+            ctx.ExceptionHandled = true;
+        }
+
         public void OnAuthorization(AuthorizationContext ctx)
         {
             var http = ctx.HttpContext;
@@ -40,6 +55,14 @@ namespace webstie_BanSach.Controllers
 
         public override void OnActionExecuting(ActionExecutingContext ctx)
         {
+            if (!ctx.Controller.ViewData.ModelState.IsValid && ctx.HttpContext.Request.IsAjaxRequest())
+            {
+                ctx.Result = new JsonResult {
+                    Data = new FunctResult<object> { ErrCode = (int)EnumErrCode.InvalidInput, ErrDesc = "Dữ liệu không hợp lệ." },
+                    JsonRequestBehavior = JsonRequestBehavior.AllowGet
+                };
+                return;
+            }
             if (ctx.HttpContext.Request.HttpMethod == "POST" && !ctx.ActionDescriptor.ActionName.StartsWith("Get"))
                 ctx.HttpContext.Items[typeof(AdminAccess)] = new TransactionScope(TransactionScopeOption.Required);
         }
@@ -55,10 +78,9 @@ namespace webstie_BanSach.Controllers
                 var form = ctx.HttpContext.Request.Form;
                 var target = new[] { "id", "txt_OrderId", "txt_BookId", "txt_CategoryId", "txt_AuthorId", "txt_PublisherId" }
                     .FirstOrDefault(k => !String.IsNullOrEmpty(form[k]));
-                using (var db = new DatabaseDataContext())
-                    db.ExecuteCommand("INSERT dbo.AuditLog(ActorId,Operation,Target) VALUES({0},{1},{2})",
-                        ctx.HttpContext.Session["AdminId"], ctx.RouteData.Values["controller"] + "." + ctx.ActionDescriptor.ActionName,
-                        target == null || form[target] == "0" ? "new" : form[target]);
+                AdminAudit.Record((long)ctx.HttpContext.Session["AdminId"],
+                    ctx.RouteData.Values["controller"] + "." + ctx.ActionDescriptor.ActionName,
+                    target == null || form[target] == "0" ? "new" : form[target]);
                 tx.Complete();
             }
         }

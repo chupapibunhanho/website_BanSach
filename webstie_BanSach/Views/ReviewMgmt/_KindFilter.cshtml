@@ -1,0 +1,9 @@
+﻿<label class="col-lg-2">
+    <span class="visually-hidden">Số sao</span>
+    <select class="form-select" name="kind">
+        <option value="">Tất cả số sao</option>
+        @for (int n = 5; n >= 1; n--) {
+            <option value="@n">@n sao</option>
+        }
+    </select>
+</label>

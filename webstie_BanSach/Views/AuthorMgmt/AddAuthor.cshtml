@@ -10,11 +10,7 @@
     <form id="frm"><div class="mb-3"><label class="form-label">Tên tác giả <span class="text-danger">*</span></label><input type="text" class="form-control" id="txtName" maxlength="150" /></div><button type="submit" class="btn btn-primary" id="btnSave">Lưu</button></form>
 </div></div></div></div>
 @section scripts {
-<script>
-(function(){
-    $('#frm').on('submit',function(e){ e.preventDefault(); var name=$.trim($('#txtName').val()); if(!name){showToast('Vui lòng nhập tên tác giả','error');return;} $('#btnSave').prop('disabled',true).text('Đang lưu...');
-        $.ajax({url:'@Url.Action("Insert","AuthorMgmt")',type:'POST',data:{txt_AuthorName:name},success:function(res){ console.log('[AuthorMgmt] Insert response:',res); if(res&&res.ErrCode===1){showToast(res.ErrDesc||'Thêm thành công','success'); setTimeout(function(){window.location.href='@Url.Action("AuthorList","AuthorMgmt")';},700);}else{showToast((res&&res.ErrDesc?res.ErrDesc:'Thêm thất bại')+(res&&res.ErrCode!==undefined?' [ErrCode: '+res.ErrCode+']':''),'error');}},error:function(xhr,s,err){console.error('[AuthorMgmt] Insert error:',xhr.responseText); showToast('Có lỗi xảy ra [HTTP '+xhr.status+']','error');},complete:function(){$('#btnSave').prop('disabled',false).text('Lưu');}});
-    });
-})();
-</script>
+    <script src="~/Scripts/Admin/admin-directory.js"></script>
+    <script data-page="AddAuthor" src="~/Scripts/Admin/author.js"></script>
+
 }

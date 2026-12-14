@@ -21,6 +21,8 @@ namespace webstie_BanSach.Business
         {
             public List<PublisherListItemDto> Items { get; set; }
             public int CurrentPage { get; set; }
+            public int Page => CurrentPage;
+            public int PageSize => PublisherMgmt_ctrl.PageSize;
             public int TotalPages { get; set; }
             public int TotalRecords { get; set; }
         }

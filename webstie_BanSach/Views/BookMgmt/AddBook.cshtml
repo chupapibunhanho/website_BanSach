@@ -48,7 +48,7 @@
                 <div class="col-md-6">
                     <label class="form-label">Ảnh bìa (URL)</label>
                     <input type="text" class="form-control" id="txtCoverUrl" maxlength="512" />
-                    <input type="file" class="form-control mt-2" accept="image/png,image/jpeg" aria-label="Tải ảnh bìa" onchange="uploadBookCover(this)" />
+                    <input type="file" class="form-control mt-2" accept="image/png,image/jpeg" aria-label="Tải ảnh bìa" id="bookCoverFile" />
                 </div>
                 <div class="col-12">
                     <label class="form-label">Mô tả</label>
@@ -69,74 +69,6 @@
 </div>
 
 @section scripts {
-<script>
-(function () {
-    function escapeHtml(text) { return $('<div/>').text(text == null ? '' : text).html(); }
-    function loadDropdowns() {
-        $.get('@Url.Action("GetDropdownData","BookMgmt")', function (res) {
-            console.log('[BookMgmt] GetDropdownData response:', res);
-            if (!res || res.ErrCode !== 1 || !res.Data) { showToast((res && res.ErrDesc) || 'Không tải được dữ liệu dropdown', 'error'); return; }
-            (res.Data.Categories || []).forEach(function (c) { $('#ddlCategory').append('<option value="' + c.Id + '">' + escapeHtml(c.Name) + '</option>'); });
-            (res.Data.Publishers || []).forEach(function (p) { $('#ddlPublisher').append('<option value="' + p.Id + '">' + escapeHtml(p.Name) + '</option>'); });
-            authorPicker.load(res.Data.Authors || []);
-            document.getElementById('btnSave').disabled = false;
-        }).fail(function (xhr, status, error) {
-            console.error('[BookMgmt] GetDropdownData error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-            showToast('Lỗi tải dropdown [HTTP ' + xhr.status + ']', 'error');
-        });
-    }
+    <script data-page="AddBook" src="~/Scripts/Admin/book.js"></script>
 
-    $('#addBookForm').on('submit', function (e) {
-        e.preventDefault();
-        if ($('input[type=file]').prop('disabled')) { showToast('Đang tải ảnh bìa.','error'); return; }
-        var authorIds = authorPicker.value();
-        var payload = {
-            txt_ISBN13: $.trim($('#txtISBN13').val()),
-            txt_Title: $.trim($('#txtTitle').val()),
-            coverPrice: $('#coverPrice').val(), txt_Price: $('#txtPrice').val(),
-            txt_CategoryId: $('#ddlCategory').val() || null,
-            txt_PublisherId: $('#ddlPublisher').val() || null,
-            txt_Stock: $('#txtStock').val() || 0,
-            txt_CoverUrl: $.trim($('#txtCoverUrl').val()),
-            txt_Description: $.trim($('#txtDescription').val()),
-            chk_Active: $('#chkActive').is(':checked'),
-            txt_AuthorIds: authorIds
-        };
-        if (!payload.txt_ISBN13 || !payload.txt_Title || payload.txt_Price === '') { showToast('Vui lòng nhập ISBN, tên sách, giá', 'error'); return; }
-        $('#btnSave').prop('disabled', true).text('Đang lưu...');
-        $.ajax({
-            url: '@Url.Action("Insert","BookMgmt")', type: 'POST', data: payload,
-            success: function (res) {
-                console.log('[BookMgmt] Insert response:', res);
-                if (res && res.ErrCode === 1) {
-                    showToast(res.ErrDesc || 'Thêm sách thành công', 'success');
-                    setTimeout(function () { window.location.href = '@Url.Action("BookList","BookMgmt")'; }, 700);
-                } else {
-                    showToast((res && res.ErrDesc ? res.ErrDesc : 'Thêm sách thất bại') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : ''), 'error');
-                }
-            },
-            error: function (xhr, status, error) {
-                console.error('[BookMgmt] Insert error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-                showToast('Có lỗi xảy ra khi thêm sách [HTTP ' + xhr.status + ' ' + error + ']', 'error');
-            },
-            complete: function () { $('#btnSave').prop('disabled', false).text('Lưu'); }
-        });
-    });
-
-    loadDropdowns();
-})();
-</script>
 }
-
-<script>
-function uploadBookCover(input) {
-    if(!input.files.length) return;
-    input.disabled = true;
-    const data = new FormData();
-    data.append("cover", input.files[0]);
-    $.ajax({url:'@Url.Action("Upload","BookMgmt")',type:"POST",data:data,processData:false,contentType:false})
-      .done(function(r){ if(r.ErrCode===1) $('#txtCoverUrl').val(r.Data); else alert(r.ErrDesc); })
-      .fail(function(){showToast('Không thể tải ảnh bìa.','error');})
-      .always(function(){input.disabled=false;});
-}
-</script>

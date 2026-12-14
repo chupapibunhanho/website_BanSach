@@ -23,7 +23,8 @@
     <style>
         .sidebar-wrapper { overflow-y: auto; scrollbar-width: thin; }
         .app-main tbody { transition: opacity .15s; }
-        .app-main tbody.is-loading { opacity: .55; }
+        .app-main .is-loading { opacity: .55; cursor: progress; }
+        .app-main .pagination { flex-wrap: wrap; }
     </style>
 </head>
 
@@ -381,84 +382,10 @@
 
     <script src="~/Scripts/bootstrap.bundle.min.js"></script>
     <script src="~/Scripts/adminlte.min.js"></script>
-    <script>
-        // Only replace pending reads for the same table. Writes use their own requests.
-        function loadAdminTable(selector, options) {
-            const table = $(selector);
-            const previous = table.data('pendingRead');
-            if (previous) previous.abort();
-            const handleError = options.error;
-            options.error = function(xhr, status, error) {
-                if (status !== 'abort' && handleError) handleError(xhr, status, error);
-            };
-            table.attr('aria-busy', 'true');
-            const timer = setTimeout(() => table.addClass('is-loading'), 180);
-            const request = $.ajax(options);
-            table.data('pendingRead', request);
-            request.always(function() {
-                clearTimeout(timer);
-                if (table.data('pendingRead') === request)
-                    table.removeData('pendingRead').removeClass('is-loading').attr('aria-busy', 'false');
-            });
-        }
-    </script>
-    <script>
-                $(function () {
-                    const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, '');
-
-                    $('#navigation a.nav-link').each(function () {
-                        const href = this.getAttribute('href');
-                        if (!href || href === '#') return;
-                        const linkPath = new URL(href, window.location.origin).pathname.toLowerCase().replace(/\/$/, '');
-                        if (!linkPath || linkPath === '/') return;
-                        if (currentPath === linkPath || currentPath.startsWith(linkPath + '/')) {
-                            const $link = $(this);
-
-                            $link.addClass('active');
-                            $link.parents('.nav-item').each(function () {
-                                $(this).addClass('menu-open');
-                            });
-                            $link.closest('.nav-item').parents('.nav-item').children('.nav-link').attr('aria-expanded', 'true');
-                        }
-                    });
-                });
-    </script>
-    <script>
-                function showToast(message, type) {
-                    var toast = document.getElementById('toast');
-                    var toastBody = document.getElementById('toast-body');
-
-                    toast.classList.remove('text-bg-success', 'text-bg-danger', 'text-bg-warning');
-
-                    if (type === 'success') {
-                        toast.classList.add('text-bg-success');
-                    } else if (type === 'error') {
-                        toast.classList.add('text-bg-danger');
-                    } else {
-                        toast.classList.add('text-bg-warning');
-                    }
-
-                    toastBody.textContent = message;
-
-                    var bsToast = new bootstrap.Toast(toast, {
-                        autohide: true,
-                        delay: 3000
-                    });
-                    bsToast.show();
-                }
-    </script>
-
-    <script>
-        $.ajaxPrefilter(function(options) {
-            if(options.crossDomain || options.type.toUpperCase() !== "POST") return;
-            var t = $("#adminLogout input").val();
-            if(options.data instanceof FormData) options.data.set("__RequestVerificationToken",t);
-            else options.data = (options.data ? options.data + "&" : "") + "__RequestVerificationToken=" + encodeURIComponent(t);
-        });
-        $(document).ajaxError(function(_,xhr){ if(xhr.status===401) location.replace('@Url.Action("Login","Account")'); });
-    </script>
+    <script src="~/Scripts/Admin/admin-notification.js"></script>
+    <script id="adminAjax" data-root="@Url.Content("~/")" src="~/Scripts/Admin/admin-ajax.js"></script>
+    <script src="~/Scripts/Admin/admin-pagination.js"></script>
+    <script src="~/Scripts/Admin/admin-common.js"></script>
     @RenderSection("scripts", required: false)
-    <!--end::Script-->
 </body>
-
 </html>

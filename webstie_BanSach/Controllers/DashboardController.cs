@@ -14,10 +14,11 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpPost]
-        public JsonResult GetDashboard(string range = "30", string days = null)
+        public JsonResult GetDashboard(string range = "30", string days = null, string keyword = null,
+            string status = null, int page = 1, int stockPage = 1, string section = null)
         {
             var value = !string.IsNullOrWhiteSpace(range) ? range : days;
-            var result = _biz.GetDashboard(value);
+            var result = _biz.GetDashboard(value, keyword, status, page, stockPage, section);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
     }

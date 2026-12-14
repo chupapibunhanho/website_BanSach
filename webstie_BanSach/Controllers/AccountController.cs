@@ -1,11 +1,12 @@
+﻿using System.Transactions;
+using webstie_BanSach.Infrastructure;
 using System;
 using System.Linq;
 using System.Net.Mail;
 using System.Runtime.Caching;
 using System.Text.RegularExpressions;
-using System.Transactions;
 using System.Threading.Tasks;
-using webstie_BanSach.Services;
+using webstie_BanSach.Business.Customer;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.SessionState;
@@ -35,8 +36,8 @@ namespace webstie_BanSach.Controllers
             if (Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"] &&
                 checkoutFlow != null && !checkoutFlow.UserId.HasValue && checkoutFlow.ExpiresUtc > DateTime.UtcNow &&
                 string.Equals(returnUrl, Url.Action("Index", "Checkout"), StringComparison.OrdinalIgnoreCase))
-                return View(new LoginViewModel { ReturnUrl = returnUrl, Email = checkoutFlow.Email ?? "" });
-            return View(new LoginViewModel { ReturnUrl = returnUrl, Email = !string.IsNullOrEmpty(savedEmail) && savedEmail.Length <= 255 && ValidEmail(savedEmail) ? savedEmail : "" });
+                return View().WithFields(CustomerDisplay.Fields(new LoginViewModel { ReturnUrl = returnUrl, Email = checkoutFlow.Email ?? "" }));
+            return View().WithFields(CustomerDisplay.Fields(new LoginViewModel { ReturnUrl = returnUrl, Email = !string.IsNullOrEmpty(savedEmail) && savedEmail.Length <= 255 && ValidEmail(savedEmail) ? savedEmail : "" }));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -50,42 +51,36 @@ namespace webstie_BanSach.Controllers
             else if (model.Email.Length > 255 || !ValidEmail(model.Email)) ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ.");
             if (string.IsNullOrEmpty(model.Password)) ModelState.AddModelError("Password", "Vui lòng nhập mật khẩu.");
             else if (model.Password.Length > 255) ModelState.AddModelError("Password", "Mật khẩu không hợp lệ.");
-            if (!ModelState.IsValid) return View(model);
+            if (!ModelState.IsValid) return View().WithFields(CustomerDisplay.Fields(model));
             var ip = Request.UserHostAddress ?? "";
             lock (AuthSessions.AttemptLock(model.Email, ip))
             {
             var status = AuthSessions.Status(model.Email, ip);
-            if (status.Locked) { ViewBag.LockedUntil = status.LockedUntilUtc.ToString("o"); return View(model); }
+            if (status.Locked) { ViewBag.LockedUntil = status.LockedUntilUtc.ToString("o"); return View().WithFields(CustomerDisplay.Fields(model)); }
             try
             {
-                using (var db = new DatabaseDataContext())
+                var user = Account_ctrl.Authenticate(model.Email, model.Password);
+                var roleName = user?.RoleName;
+                if (user == null)
                 {
-                    var user = (from u in db.Users join role in db.Roles on u.RoleId equals role.RoleId
-                                where u.Email == model.Email select new { u.UserId, u.Password, u.IsActive, role.RoleName }).FirstOrDefault();
-                    var passwordMatches = PasswordHash.Verify(user == null ? "" : user.Password, model.Password);
-                    var roleName = user == null ? "" : user.RoleName;
-                    var allowed = string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase);
-                    if (user == null || !passwordMatches || !user.IsActive || !allowed)
-                    {
-                        var failed = AuthSessions.Failed(model.Email, ip);
-                        if (failed.Locked) ViewBag.LockedUntil = failed.LockedUntilUtc.ToString("o");
-                        else ModelState.AddModelError("", failed.Count % 5 == 4 ? "Email hoặc mật khẩu không chính xác. Bạn còn 1 lần thử trước khi bị khóa tạm thời." : "Email hoặc mật khẩu không chính xác.");
-                        return View(model);
-                    }
-                    AuthSessions.Succeeded(model.Email, ip);
-                    var checkoutFlow = Session["checkout-flow"] as CheckoutFlow;
-                    var transferCheckout = string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase) &&
-                        checkoutFlow != null && !checkoutFlow.UserId.HasValue && !checkoutFlow.OrderId.HasValue && checkoutFlow.ExpiresUtc > DateTime.UtcNow;
-                    if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
-                    SetRememberedEmail(model.Email, model.RememberMe);
-                    AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe, user.Password, roleName);
-                    if (transferCheckout) CheckoutHandoff.Issue(HttpContext, checkoutFlow, user.UserId);
-                    return RedirectAfterLogin(string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase), model.ReturnUrl);
+                    var failed = AuthSessions.Failed(model.Email, ip);
+                    if (failed.Locked) ViewBag.LockedUntil = failed.LockedUntilUtc.ToString("o");
+                    else ModelState.AddModelError("", failed.Count % 5 == 4 ? "Email hoặc mật khẩu không chính xác. Bạn còn 1 lần thử trước khi bị khóa tạm thời." : "Email hoặc mật khẩu không chính xác.");
+                    return View().WithFields(CustomerDisplay.Fields(model));
                 }
+                AuthSessions.Succeeded(model.Email, ip);
+                var checkoutFlow = Session["checkout-flow"] as CheckoutFlow;
+                var transferCheckout = string.Equals(roleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase) &&
+                    checkoutFlow != null && !checkoutFlow.UserId.HasValue && !checkoutFlow.OrderId.HasValue && checkoutFlow.ExpiresUtc > DateTime.UtcNow;
+                if (Session != null) { Session.Clear(); Session.Abandon(); var manager = new SessionIDManager(); manager.RemoveSessionID(System.Web.HttpContext.Current); var id = manager.CreateSessionID(System.Web.HttpContext.Current); manager.SaveSessionID(System.Web.HttpContext.Current, id, out _, out _); }
+                SetRememberedEmail(model.Email, model.RememberMe);
+                AuthSessions.Issue(HttpContext, user.UserId, model.RememberMe, user.Password, roleName);
+                if (transferCheckout) CheckoutHandoff.Issue(HttpContext, checkoutFlow, user.UserId);
+                return RedirectAfterLogin(string.Equals(roleName, "ADMIN", StringComparison.OrdinalIgnoreCase), model.ReturnUrl);
             }
             catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException)
             {
-                ModelState.AddModelError("", "Không thể đăng nhập lúc này. Vui lòng thử lại sau."); return View(model);
+                ModelState.AddModelError("", "Không thể đăng nhập lúc này. Vui lòng thử lại sau."); return View().WithFields(CustomerDisplay.Fields(model));
             }
         }
 
@@ -117,7 +112,7 @@ namespace webstie_BanSach.Controllers
         {
             NoCache();
             if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), null);
-            return View(new RegisterViewModel { FullName = TempData["RegistrationEditName"] as string, Email = TempData["RegistrationEditEmail"] as string });
+            return View().WithFields(CustomerDisplay.Fields(new RegisterViewModel { FullName = TempData["RegistrationEditName"] as string, Email = TempData["RegistrationEditEmail"] as string }));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -127,31 +122,29 @@ namespace webstie_BanSach.Controllers
             if (User.Identity.IsAuthenticated) return RedirectAfterLogin(User.IsInRole("ADMIN"), null);
             model = model ?? new RegisterViewModel();
             model.FullName = (model.FullName ?? "").Trim(); model.Email = (model.Email ?? "").Trim().ToLowerInvariant();
-            if (!RegistrationAllowed(Request.UserHostAddress)) { ModelState.AddModelError("", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."); return View(model); }
+            if (!RegistrationAllowed(Request.UserHostAddress)) { ModelState.AddModelError("", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau."); return View().WithFields(CustomerDisplay.Fields(model)); }
             if (model.FullName.Length == 0 || model.FullName.Length > 128) ModelState.AddModelError("FullName", "Vui lòng nhập họ tên tối đa 128 ký tự.");
             if (model.Email.Length == 0 || model.Email.Length > 255 || !ValidEmail(model.Email) || model.Email.Any(c => c > 127)) ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ.");
             if (!PasswordPolicy.IsValid(model.Password, model.Email, model.FullName)) ModelState.AddModelError("Password", "Mật khẩu cần 8–255 ký tự, gồm chữ hoa, chữ thường, chữ số, ký tự đặc biệt và không dùng mật khẩu phổ biến hoặc thông tin tài khoản.");
             if (string.IsNullOrEmpty(model.ConfirmPassword) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal)) ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
             if (!model.AgreeTerms) ModelState.AddModelError("AgreeTerms", "Vui lòng đồng ý trước khi đăng ký.");
-            if (!ModelState.IsValid) return View(model);
+            if (!ModelState.IsValid) return View().WithFields(CustomerDisplay.Fields(model));
             try {
-                using (var db = new DatabaseDataContext()) {
-                    if (db.Users.Any(u => u.Email.ToLower() == model.Email)) { ModelState.AddModelError("Email", "Email này không thể sử dụng."); return View(model); }
-                }
+                    if (Account_ctrl.EmailTaken(model.Email)) { ModelState.AddModelError("Email", "Email này không thể sử dụng."); return View().WithFields(CustomerDisplay.Fields(model)); }
                 var hash = PasswordHash.Create(model.Password);
                 var pending = RegistrationOtp.Create(model.Email, model.FullName, hash, Request.UserHostAddress);
-                if (pending == null) { ModelState.AddModelError("", "Hiện có quá nhiều yêu cầu. Vui lòng thử lại sau."); return View(model); }
+                if (pending == null) { ModelState.AddModelError("", "Hiện có quá nhiều yêu cầu. Vui lòng thử lại sau."); return View().WithFields(CustomerDisplay.Fields(model)); }
                 var error = await RegistrationOtp.SendAsync(pending, Request.UserHostAddress);
-                if (error != null) { RegistrationOtp.Remove(pending); ModelState.AddModelError("", error); return View(model); }
+                if (error != null) { RegistrationOtp.Remove(pending); ModelState.AddModelError("", error); return View().WithFields(CustomerDisplay.Fields(model)); }
                 var previous = CurrentRegistration();
                 if (previous != null) { await previous.Gate.WaitAsync(); try { RegistrationOtp.Remove(previous); } finally { previous.Gate.Release(); } }
                 var cookie = new HttpCookie("bookstore_registration", pending.Token) { HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Expires = pending.ExpiresUtc, Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath };
                 Response.Cookies.Add(cookie);
                 return RedirectToAction("VerifyRegistration");
             } catch (System.Data.SqlClient.SqlException) {
-                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View(model);
+                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View().WithFields(CustomerDisplay.Fields(model));
             } catch (InvalidOperationException) {
-                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View(model);
+                ModelState.AddModelError("", "Không thể đăng ký lúc này. Vui lòng thử lại sau."); return View().WithFields(CustomerDisplay.Fields(model));
             }
         }
         private PendingRegistration CurrentRegistration() { var c = Request.Cookies["bookstore_registration"]; return RegistrationOtp.Get(c == null ? null : c.Value); }
@@ -190,14 +183,7 @@ namespace webstie_BanSach.Controllers
                 var error = RegistrationOtp.CheckLocked(p, code, Request.UserHostAddress);
                 if (error != null) { TempData["OtpMessage"] = error; TempData["OtpInvalid"] = true; return RedirectToAction("VerifyRegistration"); }
                 try {
-                    using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
-                    using (var db = new DatabaseDataContext()) {
-                        if (db.Users.Any(u => u.Email.ToLower() == p.Email)) { RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationError"] = "Email này không thể sử dụng."; return RedirectToAction("Register"); }
-                        var role = db.Roles.FirstOrDefault(r => r.RoleName == "CUSTOMER");
-                        if (role == null) throw new InvalidOperationException();
-                        db.Users.InsertOnSubmit(new webstie_BanSach.Models.User { FullName = p.FullName, Email = p.Email, Password = p.PasswordHash, RoleId = role.RoleId, IsActive = true, CreatedAtUtc = DateTime.UtcNow });
-                        db.SubmitChanges(); scope.Complete();
-                    }
+                        if (!Account_ctrl.Register(p)) { RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationError"] = "Email này không thể sử dụng."; return RedirectToAction("Register"); }
                     RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationSuccessName"] = p.FullName; TempData["RegistrationSuccessEmail"] = RegistrationOtp.Mask(p.Email); return RedirectToAction("RegistrationSuccess");
                 } catch (System.Data.SqlClient.SqlException ex) {
                     if (ex.Number == 2601 || ex.Number == 2627) { RegistrationOtp.Remove(p); ClearRegistrationCookie(); TempData["RegistrationError"] = "Email này không thể sử dụng."; return RedirectToAction("Register"); }
@@ -230,20 +216,20 @@ namespace webstie_BanSach.Controllers
         [HttpGet]
         public ActionResult ForgotPassword()
         {
-            NoCache(); return View(new ForgotPasswordViewModel { Email = TempData["ForgotPasswordPrefill"] as string ?? "" });
+            NoCache(); return View().WithFields(CustomerDisplay.Fields(new ForgotPasswordViewModel { Email = TempData["ForgotPasswordPrefill"] as string ?? "" }));
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ForgotPassword(ForgotPasswordViewModel model)
         {
             NoCache(); var timer = System.Diagnostics.Stopwatch.StartNew(); model = model ?? new ForgotPasswordViewModel();
             model.Email = (model.Email ?? "").Trim().ToLowerInvariant();
-            if (model.Email.Length == 0 || model.Email.Length > 255 || model.Email.Any(c => c > 127) || !ValidEmail(model.Email)) { ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ."); return View(model); }
+            if (model.Email.Length == 0 || model.Email.Length > 255 || model.Email.Any(c => c > 127) || !ValidEmail(model.Email)) { ModelState.AddModelError("Email", "Vui lòng nhập email hợp lệ."); return View().WithFields(CustomerDisplay.Fields(model)); }
             if (!RegistrationOtp.Consume("password-reset-start", model.Email, Request.UserHostAddress ?? "", 5)) { await PadResetResponseAsync(timer); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
             long? userId = null; int roleId = 0; string name = "bạn", fingerprint = null, deliveryEmail = null;
-            try { using (var db = new DatabaseDataContext()) {
-                var user = (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId where u.Email == model.Email && u.IsActive && r.RoleName == "CUSTOMER" select new { u.UserId, u.RoleId, u.FullName, u.Email, u.Password }).FirstOrDefault();
+            try {
+                var user = Account_ctrl.ResetAccount(model.Email);
                 if (user != null) { userId = user.UserId; roleId = user.RoleId; name = user.FullName; deliveryEmail = user.Email; fingerprint = PasswordResetOtp.Fingerprint(user.Password); }
-            } } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException) { System.Diagnostics.Trace.TraceWarning("Password reset account lookup failed."); }
+            } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException) { System.Diagnostics.Trace.TraceWarning("Password reset account lookup failed."); }
             await RemoveResetAsync(CurrentPasswordReset()); SetResetCookie(null);
             var p = PasswordResetOtp.Create(model.Email, deliveryEmail, name, userId, roleId, fingerprint);
             if (p == null) { await PadResetResponseAsync(timer); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
@@ -286,12 +272,12 @@ namespace webstie_BanSach.Controllers
         }
         private string ResetFlow(PasswordResetSession p) { return RegistrationOtp.Key("password-reset-tab\n" + p.Token); }
         private bool ValidResetFlow(PasswordResetSession p, string flow) { return p != null && AuthSessions.FixedTimeEquals(ResetFlow(p), flow); }
-        private bool ValidResetGrant(PasswordResetSession p) { return p != null && PasswordResetOtp.Get(p.Token) == p && p.Verified && p.UserId.HasValue && p.ResetUntilUtc > DateTime.UtcNow; }
+
         [HttpGet]
         public ActionResult ResetPassword()
         {
-            NoCache(); var p = CurrentPasswordReset(); if (!ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
-            ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); return View(new ResetPasswordViewModel());
+            NoCache(); var p = CurrentPasswordReset(); if (!Account_ctrl.ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+            ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); return View();
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ResetPassword(ResetPasswordViewModel model, string flow)
@@ -301,29 +287,19 @@ namespace webstie_BanSach.Controllers
             if (!ValidResetFlow(p, flow)) { TempData["ResetNotice"] = "Phiên khôi phục đã thay đổi. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
             await p.Gate.WaitAsync();
             try {
-                if (!ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                if (!Account_ctrl.ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
                 ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); model = model ?? new ResetPasswordViewModel();
                 if (string.IsNullOrEmpty(model.ConfirmPassword) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal)) ModelState.AddModelError("ConfirmPassword", "Mật khẩu xác nhận không khớp.");
-                if (!ModelState.IsValid) return View(model);
+                if (!ModelState.IsValid) return View();
                 try {
-                    using (var scope = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }))
-                    using (var db = new DatabaseDataContext()) {
-                        var user = (from u in db.Users join r in db.Roles on u.RoleId equals r.RoleId where u.UserId == p.UserId.Value && u.IsActive && u.RoleId == p.RoleId && r.RoleName == "CUSTOMER" select new { u.UserId, u.Email, u.FullName, u.Password }).FirstOrDefault();
-                        if (user == null || !string.Equals(user.Email, p.DeliveryEmail, StringComparison.OrdinalIgnoreCase) || !AuthSessions.FixedTimeEquals(PasswordResetOtp.Fingerprint(user.Password), p.PasswordFingerprint)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
-                        if (!PasswordPolicy.IsValid(model.Password, user.Email, user.FullName)) ModelState.AddModelError("Password", "Mật khẩu cần 8–255 ký tự, gồm chữ hoa, chữ thường, chữ số, ký tự đặc biệt và không dùng mật khẩu phổ biến hoặc thông tin tài khoản.");
-                        else if (PasswordHash.Verify(user.Password, model.Password)) ModelState.AddModelError("Password", "Mật khẩu mới phải khác mật khẩu hiện tại.");
-                        if (!ModelState.IsValid) return View(model);
-                        var replacement = PasswordHash.Create(model.Password);
-                        if (!ValidResetGrant(p)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
-                        var updated = db.ExecuteCommand("UPDATE dbo.Users SET Password={0} WHERE UserId={1} AND IsActive=1 AND RoleId={2} AND Email COLLATE Latin1_General_100_BIN2 = {4} COLLATE Latin1_General_100_BIN2 AND DATALENGTH(Email)=DATALENGTH(CONVERT(varchar(255),{4})) AND EXISTS (SELECT 1 FROM dbo.Roles r WHERE r.RoleId=dbo.Users.RoleId AND r.RoleName='CUSTOMER') AND ((Password COLLATE Latin1_General_100_BIN2 = {3} COLLATE Latin1_General_100_BIN2 AND DATALENGTH(Password)=DATALENGTH({3})) OR (Password IS NULL AND {3} IS NULL))", replacement, p.UserId.Value, p.RoleId, user.Password, user.Email);
-                        if (updated != 1 || !ValidResetGrant(p)) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
-                        scope.Complete();
-                    }
+                    var error = Account_ctrl.ResetPassword(p, model.Password);
+                    if (error == null) { PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
+                    if (error.Length > 0) { ModelState.AddModelError("Password", error); return View(); }
                     PasswordResetOtp.Remove(p); SetResetCookie(null); TempData["PasswordResetComplete"] = true;
                     try { await EmailService.SendPasswordChangedAsync(p.DeliveryEmail, p.FullName, DateTime.UtcNow); }
                     catch (Exception) { System.Diagnostics.Trace.TraceWarning("Password change notification delivery failed."); }
                     return RedirectToAction("PasswordResetSuccess");
-                } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException || ex is TransactionException) { ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại."); return View(model); }
+                } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException || ex is TransactionException) { ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại."); return View(); }
             } finally { p.Gate.Release(); }
         }
         [HttpGet]
@@ -355,7 +331,7 @@ namespace webstie_BanSach.Controllers
                 var profile = new ProfileService().Get(long.Parse(User.Identity.Name));
                 if (profile == null) return RedirectToAction("Login");
                 ViewBag.ProfileSaved = TempData["ProfileSaved"] is bool && (bool)TempData["ProfileSaved"];
-                return View(profile);
+                return View().WithFields(CustomerDisplay.Fields(profile));
             } catch (Exception e) when (e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) {
                 Response.StatusCode = 503; Response.TrySkipIisCustomErrors = true;
                 return Content("Không thể tải hồ sơ lúc này. Vui lòng thử lại sau.");
@@ -375,14 +351,14 @@ namespace webstie_BanSach.Controllers
                 }
                 var profile = service.Get(id); if (profile == null) return RedirectToAction("Login");
                 profile.FullName = request == null ? "" : request.FullName;
-                return View("Profile", profile);
+                return View("Profile").WithFields(CustomerDisplay.Fields(profile));
             } catch (Exception e) when (e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) {
                 ModelState.AddModelError("", "Không thể lưu hồ sơ hoặc thông tin đã thay đổi. Vui lòng thử lại.");
                 try {
                     var profile = service.Get(id); if (profile == null) return RedirectToAction("Login");
-                    profile.FullName = request == null ? "" : request.FullName; return View("Profile", profile);
+                    profile.FullName = request == null ? "" : request.FullName; return View("Profile").WithFields(CustomerDisplay.Fields(profile));
                 } catch (Exception inner) when (inner is System.Data.SqlClient.SqlException || inner is InvalidOperationException || inner is TimeoutException) {
-                    return View("Profile", new ProfileViewModel { FullName = request == null ? "" : request.FullName });
+                    return View("Profile").WithFields(CustomerDisplay.Fields(new ProfileViewModel { FullName = request == null ? "" : request.FullName }));
                 }
             }
         }
@@ -390,20 +366,20 @@ namespace webstie_BanSach.Controllers
         [HttpGet]
         public ActionResult AddressList() {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
-            try { return View(new AddressListViewModel { Items=new AddressService().List(long.Parse(User.Identity.Name)) }); }
+            try { return View().WithFields(CustomerDisplay.Fields(new AddressListViewModel { Items=new AddressService().List(long.Parse(User.Identity.Name)) })); }
             catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
         }
         [HttpGet]
         public ActionResult CreateAddress(bool fromCheckout=false) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
-            return View("AddressForm", new AddressRequest { RecipientName=((CustomerPrincipal)User).DisplayName, FromCheckout=fromCheckout });
+            return View("AddressForm").WithFields(CustomerDisplay.Fields(new AddressRequest { RecipientName=((CustomerPrincipal)User).DisplayName, FromCheckout=fromCheckout }));
         }
         [HttpGet]
         public ActionResult EditAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
             try {
                 var a=new AddressService().Get(long.Parse(User.Identity.Name),id); if(a==null) return HttpNotFound();
-                return View("AddressForm",new AddressRequest { AddressId=a.Id, Version=a.Version, RecipientName=a.Name, PhoneNumber=a.Phone, City=a.City, AddressLine1=a.Line, PostalCode=a.PostalCode, IsDefault=a.IsDefault });
+                return View("AddressForm").WithFields(CustomerDisplay.Fields(new AddressRequest { AddressId=a.Id, Version=a.Version, RecipientName=a.Name, PhoneNumber=a.Phone, City=a.City, AddressLine1=a.Line, PostalCode=a.PostalCode, IsDefault=a.IsDefault }));
             } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
         }
         [HttpPost, ValidateAntiForgeryToken]
@@ -420,13 +396,13 @@ namespace webstie_BanSach.Controllers
             if(request.Ward.Length>0 && !AddressService.ValidText(request.Ward,100)) ModelState.AddModelError("Ward","Phường hoặc xã không hợp lệ.");
             if(!AddressService.ValidText(request.AddressLine1,255) || line.Length>255) ModelState.AddModelError("AddressLine1","Địa chỉ cùng phường/xã không được vượt quá 255 ký tự.");
             if(!AddressService.ValidPostal(request.PostalCode)) ModelState.AddModelError("PostalCode","Mã bưu chính phải gồm 5 hoặc 6 chữ số.");
-            if(!ModelState.IsValid) return View("AddressForm",request);
+            if(!ModelState.IsValid) return View("AddressForm").WithFields(CustomerDisplay.Fields(request));
             try {
                 var id=new AddressService().Save(long.Parse(User.Identity.Name),request,line);
                 if(request.FromCheckout && !request.AddressId.HasValue) { TempData["CheckoutSelectAddress"]=id; TempData["CheckoutNotice"]="Đã thêm địa chỉ. Vui lòng kiểm tra thông tin giao hàng."; return RedirectToAction("Index","Checkout"); }
                 TempData["AddressNotice"]=request.AddressId.HasValue ? "Cập nhật địa chỉ thành công." : "Thêm địa chỉ thành công."; return RedirectToAction("AddressList");
-            } catch(AddressException ex) { ModelState.AddModelError("",ex.Message); return View("AddressForm",request); }
-            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { ModelState.AddModelError("","Không thể lưu địa chỉ lúc này. Vui lòng thử lại."); return View("AddressForm",request); }
+            } catch(AddressException ex) { ModelState.AddModelError("",ex.Message); return View("AddressForm").WithFields(CustomerDisplay.Fields(request)); }
+            catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { ModelState.AddModelError("","Không thể lưu địa chỉ lúc này. Vui lòng thử lại."); return View("AddressForm").WithFields(CustomerDisplay.Fields(request)); }
         }
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult SetDefaultAddress(long id) {
@@ -457,7 +433,7 @@ namespace webstie_BanSach.Controllers
         public ActionResult ChangePassword() {
             var denied = ProfileAccess("ChangePassword"); if (denied != null) return denied;
             ChangePasswordClock(new ChangePasswordService(), long.Parse(User.Identity.Name));
-            return View(new ChangePasswordViewModel());
+            return View();
         }
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ChangePassword(ChangePasswordViewModel model) {
@@ -490,7 +466,7 @@ namespace webstie_BanSach.Controllers
                     ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại.");
                 }
             }
-            ChangePasswordClock(service, id); return View(new ChangePasswordViewModel());
+            ChangePasswordClock(service, id); return View();
         }
         [HttpGet]
         public ActionResult ChangePasswordSuccess() {

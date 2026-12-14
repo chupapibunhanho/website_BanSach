@@ -1,7 +1,9 @@
+﻿@{
+    var displayCategories = (System.Collections.Generic.List<(int CategoryId, string Name)>)ViewData["Categories"];
+}
 @using System.Linq
-@model IEnumerable<webstie_BanSach.Models.Category>
 
-@foreach (var cat in Model ?? Enumerable.Empty<webstie_BanSach.Models.Category>())
+@foreach (var cat in displayCategories)
 {
     var initial = string.IsNullOrWhiteSpace(cat.Name) ? "?" : char.ToUpper(cat.Name[0]).ToString();
     <div class="categories-scroll__item">

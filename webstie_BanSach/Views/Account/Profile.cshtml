@@ -1,4 +1,10 @@
-@model webstie_BanSach.ViewModels.ProfileViewModel
+﻿@{
+    var displayOriginalName = (string)ViewData["OriginalName"];
+    var displayFullName = (string)ViewData["FullName"];
+    var displayEmail = (string)ViewData["Email"];
+    var displayCreatedAtUtc = (System.DateTime)ViewData["CreatedAtUtc"];
+    var displayJoinedVietnam = (System.DateTime)ViewData["JoinedVietnam"];
+}
 @{
     ViewBag.Title = "Hồ sơ cá nhân";
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -8,19 +14,19 @@
     @Html.Partial("_AccountSidebar")
     <section class="profile-card" aria-labelledby="profile-heading">
         <h1 id="profile-heading">Hồ sơ cá nhân</h1><p class="profile-muted">Quản lý thông tin cá nhân của bạn.</p>
-        <div class="profile-person"><span class="profile-avatar profile-avatar--large">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(((webstie_BanSach.Security.CustomerPrincipal)User).DisplayName)</span><div><strong>@((User as webstie_BanSach.Security.CustomerPrincipal).DisplayName)</strong><p class="profile-muted">Khách hàng</p></div></div>
-        @using (Html.BeginForm("UpdateProfile", "Account", FormMethod.Post, new { id = "profile-form", data_original = Model.OriginalName ?? "" })) {
+        <div class="profile-person"><span class="profile-avatar profile-avatar--large">@webstie_BanSach.Controllers.CustomerDisplay.InitialOf(((webstie_BanSach.Security.CustomerPrincipal)User).DisplayName)</span><div><strong>@((User as webstie_BanSach.Security.CustomerPrincipal).DisplayName)</strong><p class="profile-muted">Khách hàng</p></div></div>
+        @using (Html.BeginForm("UpdateProfile", "Account", FormMethod.Post, new { id = "profile-form", data_original = displayOriginalName ?? "" })) {
             @Html.AntiForgeryToken()
             @Html.ValidationSummary(false, "", new { @class = "profile-errors", role = "alert" })
             <label for="FullName">Họ và tên</label>
-            <input id="FullName" name="FullName" class="profile-input" type="text" value="@Model.FullName" maxlength="128" required autocomplete="name" />
+            <input id="FullName" name="FullName" class="profile-input" type="text" value="@displayFullName" maxlength="128" required autocomplete="name" />
             <p id="profile-dirty" class="profile-muted" hidden>Có thay đổi chưa được lưu.</p>
-            <label for="profile-email">Email</label><input id="profile-email" class="profile-input" type="email" value="@Model.Email" readonly />
+            <label for="profile-email">Email</label><input id="profile-email" class="profile-input" type="email" value="@displayEmail" readonly />
             <div class="profile-meta"><span>Vai trò</span><strong>Khách hàng</strong></div>
-            if (Model.CreatedAtUtc != DateTime.MinValue) { <div class="profile-meta"><span>Ngày tham gia</span><strong>@Model.JoinedVietnam.ToString("dd/MM/yyyy")</strong></div> }
+            if (displayCreatedAtUtc != DateTime.MinValue) { <div class="profile-meta"><span>Ngày tham gia</span><strong>@displayJoinedVietnam.ToString("dd/MM/yyyy")</strong></div> }
             <div class="profile-actions"><button class="profile-primary" type="submit" id="profile-save">Lưu thay đổi</button><button class="profile-secondary" type="button" id="profile-cancel" disabled>Hủy thay đổi</button></div>
         }
     </section>
 </div>
 <div class="modal fade" id="profile-saved-modal" tabindex="-1" aria-labelledby="profile-saved-title" aria-hidden="true" data-show="@(ViewBag.ProfileSaved == true ? "true" : "false")"><div class="modal-dialog modal-dialog-centered"><div class="modal-content profile-success"><div class="modal-body"><div class="profile-success__icon" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></div><h2 id="profile-saved-title">Cập nhật hồ sơ thành công!</h2><p>Thông tin cá nhân của bạn đã được cập nhật.</p><button type="button" class="profile-primary" data-bs-dismiss="modal">Hoàn tất</button></div></div></div></div>
-@section scripts { <script src="@Url.Content("~/Scripts/account-profile.js")?v=1"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/account-profile.js")?v=1"></script> }

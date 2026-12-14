@@ -1,9 +1,14 @@
-using System.Collections.Generic;
-using System.Web.Mvc;
+﻿using System.Collections.Generic;
 using webstie_BanSach.Models;
 
 namespace webstie_BanSach.ViewModels
 {
+    public sealed class BookFilterOption
+    {
+        public string Value { get; set; }
+        public string Text { get; set; }
+    }
+
     public class CategoryCountViewModel
     {
         public int CategoryId { get; set; }
@@ -32,8 +37,8 @@ namespace webstie_BanSach.ViewModels
         public int? MinRating { get; set; }
         public string Stock { get; set; }
         public string Sort { get; set; }
-        public List<SelectListItem> Authors { get; set; }
-        public List<SelectListItem> Publishers { get; set; }
+        public List<BookFilterOption> Authors { get; set; }
+        public List<BookFilterOption> Publishers { get; set; }
     }
 
     public class QuickViewModel

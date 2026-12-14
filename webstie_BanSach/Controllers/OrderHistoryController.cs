@@ -1,9 +1,10 @@
+﻿using webstie_BanSach.Infrastructure;
 using System;
 using System.Web;
 using System.Web.Mvc;
 using System.Threading.Tasks;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers {
     public sealed class OrderHistoryController : Controller {
@@ -16,13 +17,13 @@ namespace webstie_BanSach.Controllers {
         }
         [HttpGet] public ActionResult Index(string q, string status, string period, string sort, int page=1) {
             if(!ModelState.IsValid) return new HttpStatusCodeResult(400);
-            try { return View(new OrderHistoryService().Get(long.Parse(User.Identity.Name),q,status,period,sort,page)); }
+            try { return View().WithFields(CustomerDisplay.Fields(new OrderHistoryService().Get(long.Parse(User.Identity.Name),q,status,period,sort,page))); }
             catch(ArgumentException e) { Response.StatusCode=400; Response.TrySkipIisCustomErrors=true; return Content(e.Message); }
             catch(Exception e) when(e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải lịch sử đơn hàng lúc này. Vui lòng thử lại."); }
         }
         [HttpGet] public ActionResult Details(long? id) {
             if(!ModelState.IsValid || !id.HasValue || id.Value<=0) return HttpNotFound();
-            try { var model=new OrderDetailService().Get(long.Parse(User.Identity.Name),id.Value); return model==null ? (ActionResult)HttpNotFound() : View(model); }
+            try { var model=new OrderDetailService().Get(long.Parse(User.Identity.Name),id.Value); return model==null ? (ActionResult)HttpNotFound() : View().WithFields(CustomerDisplay.Fields(model)); }
             catch(Exception e) when(e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) { Response.StatusCode=503;Response.TrySkipIisCustomErrors=true;return Content("Không thể tải chi tiết đơn hàng lúc này. Vui lòng thử lại."); }
         }
         [HttpPost,ValidateAntiForgeryToken] public ActionResult Reorder(long? id,long[] books) {

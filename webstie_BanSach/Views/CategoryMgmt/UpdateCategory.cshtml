@@ -27,15 +27,7 @@
                         <input type="text" class="form-control" id="txtCategoryCode" maxlength="30" />
                 <label for="parentId" class="form-label mt-3">Danh mục cha</label>
                 <select id="parentId" class="form-select"><option value="">Không có</option></select>
-                <script>
-                document.addEventListener('DOMContentLoaded',function(){
-                    $.get('@Url.Action("GetDropdownData","BookMgmt")',{includeAuthors:false},function(res){
-                        if(!res || !res.Data){ showToast('Không tải được danh mục cha','error'); return; }
-                        (res.Data.Categories || []).forEach(function(c){ if (String(c.Id) === $('#txtCategoryId').val()) return; $('#parentId').append(new Option(c.Name,c.Id)); });
-                        $('#parentId').val($('#parentId').data('selected') || '').data('loaded',true);
-                    });
-                });
-                </script>
+
                     </div>
                     <div class="mb-3">
                         <label for="txtCategoryName" class="form-label">Tên danh mục <span class="text-danger">*</span></label>
@@ -57,86 +49,6 @@
 </div>
 
 @section scripts {
-<script>
-    (function () {
-        var categoryId = parseInt($('#txtCategoryId').val(), 10) || 0;
+    <script data-page="UpdateCategory" src="~/Scripts/Admin/category.js"></script>
 
-        function loadCategory() {
-            if (!categoryId) {
-                showToast('Thiếu ID danh mục cần cập nhật', 'error');
-                return;
-            }
-
-            $.ajax({
-                url: '@Url.Action("GetCategoryInfo", "CategoryMgmt")',
-                type: 'GET',
-                data: { id: categoryId },
-                success: function (res) {
-                    console.log('[CategoryMgmt] GetCategoryInfo response:', res);
-                    if (res && res.ErrCode === 1 && res.Data) {
-                        $('#parentId').data('selected',res.Data.ParentId).val(res.Data.ParentId || '');
-                    $('#txtCategoryCode').val(res.Data.CategoryCode || '');
-                        $('#txtCategoryName').val(res.Data.Name || '');
-                        $('#ddlStatus').val(res.Data.IsDeleted ? 'deleted' : 'active');
-                    } else {
-                        var errText = (res && res.ErrDesc ? res.ErrDesc : 'Không thể tải thông tin danh mục')
-                            + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');
-                        showToast(errText, 'error');
-                    }
-                },
-                error: function (xhr, status, error) {
-                    console.error('[CategoryMgmt] GetCategoryInfo error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-                    showToast('Có lỗi xảy ra khi tải thông tin danh mục [HTTP ' + xhr.status + ' ' + error + ']', 'error');
-                }
-            });
-        }
-
-        $('#updateCategoryForm').on('submit', function (e) {
-            e.preventDefault();
-            if (!$('#parentId').data('loaded')) { showToast('Vui lòng chờ tải danh mục cha.','error'); return; }
-            var code = $.trim($('#txtCategoryCode').val());
-            var name = $.trim($('#txtCategoryName').val());
-            var isDeleted = $('#ddlStatus').val() === 'deleted';
-
-            if (!categoryId || !code || !name) {
-                showToast('Vui lòng nhập đầy đủ thông tin danh mục', 'error');
-                return;
-            }
-
-            $('#btnSave').prop('disabled', true).text('Đang lưu...');
-            $.ajax({
-                url: '@Url.Action("Update", "CategoryMgmt")',
-                type: 'POST',
-                data: {
-                    txt_CategoryId: categoryId,
-                    txt_CategoryCode: code,
-                    parentId: $('#parentId').val(), txt_Name: name,
-                    chk_IsDeleted: isDeleted
-                },
-                success: function (res) {
-                    console.log('[CategoryMgmt] Update response:', res);
-                    if (res && res.ErrCode === 1) {
-                        showToast(res.ErrDesc || 'Cập nhật danh mục thành công', 'success');
-                        setTimeout(function () {
-                            window.location.href = '@Url.Action("CategoryList", "CategoryMgmt")';
-                        }, 700);
-                    } else {
-                        var errText = (res && res.ErrDesc ? res.ErrDesc : 'Cập nhật danh mục thất bại')
-                            + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : '');
-                        showToast(errText, 'error');
-                    }
-                },
-                error: function (xhr, status, error) {
-                    console.error('[CategoryMgmt] Update error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
-                    showToast('Có lỗi xảy ra khi cập nhật danh mục [HTTP ' + xhr.status + ' ' + error + ']', 'error');
-                },
-                complete: function () {
-                    $('#btnSave').prop('disabled', false).text('Cập nhật');
-                }
-            });
-        });
-
-        loadCategory();
-    })();
-</script>
 }

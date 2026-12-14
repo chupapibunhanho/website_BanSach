@@ -1,32 +1,54 @@
-@model webstie_BanSach.Services.OrderDetailModel
-@using webstie_BanSach.Services
+﻿@{
+    var displayCode = (string)ViewData["Code"];
+    var displayCreated = (System.DateTime)ViewData["Created"];
+    var displayStatus = (string)ViewData["Status"];
+    var displayShipped = (System.DateTime?)ViewData["Shipped"];
+    var displayDelivered = (System.DateTime?)ViewData["Delivered"];
+    var displayCompleted = (System.DateTime?)ViewData["Completed"];
+    var displayName = (string)ViewData["Name"];
+    var displayPhone = (string)ViewData["Phone"];
+    var displayEmail = (string)ViewData["Email"];
+    var displayAddress = (string)ViewData["Address"];
+    var displayPaymentName = (string)ViewData["PaymentName"];
+    var displayPaymentStatus = (string)ViewData["PaymentStatus"];
+    var displayCanReorder = (bool)ViewData["CanReorder"];
+    var displayOrderId = (long)ViewData["OrderId"];
+    var displayItems = (System.Collections.Generic.List<(long BookId, bool Available, decimal UnitPrice, string ReorderReason, int InCart, bool Reviewed, int Quantity, string Title, string CoverUrl, decimal CurrentPrice)>)ViewData["Items"];
+    var displayVoucher = (string)ViewData["Voucher"];
+    var displaySubtotal = (decimal)ViewData["Subtotal"];
+    var displayDiscount = (decimal)ViewData["Discount"];
+    var displayShipping = (decimal)ViewData["Shipping"];
+    var displayTotal = (decimal?)ViewData["Total"];
+    var displayCanCancel = (bool)ViewData["CanCancel"];
+}
+@using webstie_BanSach.Business.Customer
 @{ ViewBag.Title="Chi tiết đơn hàng"; ViewBag.CancelOrigin="details"; ViewBag.CancelPage=1; var vi=System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); var shown=new System.Collections.Generic.HashSet<long>(); var results=TempData["ReorderResults"] as System.Collections.Generic.IList<string>; }
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/account-profile.css")?v=1" /><link rel="stylesheet" href="@Url.Content("~/Content/account-orders.css")?v=cancel-20261211" /> }
 <div class="profile-page order-history">@Html.Partial("_AccountSidebar")<section class="profile-card order-content">
 <nav aria-label="Đường dẫn"><a class="order-link" href="@Url.Action("Index")">Đơn hàng của tôi</a> / Chi tiết đơn hàng</nav>
-<h1>Chi tiết đơn hàng</h1><p>Mã đơn: <strong>@Model.Code</strong> · Đặt lúc @Model.Created.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>
+<h1>Chi tiết đơn hàng</h1><p>Mã đơn: <strong>@displayCode</strong> · Đặt lúc @displayCreated.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>
 @if(TempData["CancelNotice"]!=null){<p role="status" class="order-cancel-success">@TempData["CancelNotice"]</p>} @if(TempData["CancelError"]!=null){<p role="alert" class="order-cancel-error">@TempData["CancelError"]</p>}
-<p>Trạng thái: <strong class="order-badge">@OrderHistoryLabels.Order(Model.Status)</strong></p>
+<p>Trạng thái: <strong class="order-badge">@OrderHistoryLabels.Order(displayStatus)</strong></p>
 <section class="order-detail-box"><h2>Tiến độ đơn hàng</h2><p>Đây là trạng thái hiện tại; hệ thống không lưu đầy đủ lịch sử chuyển trạng thái.</p>
-@if(Model.Status=="CANCELLED" || Model.Status=="RETURNED") { <p class="order-detail-branch">@OrderHistoryLabels.Order(Model.Status)</p> }
-else { var steps=new[]{"PENDING","CONFIRMED","PROCESSING","SHIPPING","COMPLETED"}; var current=Array.IndexOf(steps,Model.Status); <ol class="order-timeline">@for(var i=0;i<steps.Length;i++){<li class="@(current==i?"order-step-current":"")">@OrderHistoryLabels.Order(steps[i])</li>}</ol> }
-@if(Model.Shipped.HasValue){<p>Gửi vận chuyển: @Model.Shipped.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
-@if(Model.Delivered.HasValue){<p>Giao hàng: @Model.Delivered.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
-@if(Model.Completed.HasValue){<p>Hoàn thành: @Model.Completed.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
+@if(displayStatus=="CANCELLED" || displayStatus=="RETURNED") { <p class="order-detail-branch">@OrderHistoryLabels.Order(displayStatus)</p> }
+else { var steps=new[]{"PENDING","CONFIRMED","PROCESSING","SHIPPING","COMPLETED"}; var current=Array.IndexOf(steps,displayStatus); <ol class="order-timeline">@for(var i=0;i<steps.Length;i++){<li class="@(current==i?"order-step-current":"")">@OrderHistoryLabels.Order(steps[i])</li>}</ol> }
+@if(displayShipped.HasValue){<p>Gửi vận chuyển: @displayShipped.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
+@if(displayDelivered.HasValue){<p>Giao hàng: @displayDelivered.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
+@if(displayCompleted.HasValue){<p>Hoàn thành: @displayCompleted.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>}
 </section>
-<div class="order-detail-columns"><section class="order-detail-box"><h2>Thông tin nhận hàng</h2><p>@Model.Name</p><p>@Model.Phone</p><p>@Model.Email</p><p>@Model.Address</p></section><section class="order-detail-box"><h2>Thanh toán</h2><p>@(String.IsNullOrWhiteSpace(Model.PaymentName)?"Chưa có thông tin":Model.PaymentName)</p><p>@OrderHistoryLabels.Payment(Model.PaymentStatus)</p></section></div>
+<div class="order-detail-columns"><section class="order-detail-box"><h2>Thông tin nhận hàng</h2><p>@displayName</p><p>@displayPhone</p><p>@displayEmail</p><p>@displayAddress</p></section><section class="order-detail-box"><h2>Thanh toán</h2><p>@(String.IsNullOrWhiteSpace(displayPaymentName)?"Chưa có thông tin":displayPaymentName)</p><p>@OrderHistoryLabels.Payment(displayPaymentStatus)</p></section></div>
 @if(results!=null){<div class="order-detail-box" role="status"><strong>Kết quả mua lại</strong><ul>@foreach(var result in results){<li>@result</li>}</ul><a class="order-link" href="@Url.Action("Index","Cart")">Xem giỏ hàng</a></div>}
 @if(TempData["ReorderError"]!=null){<p role="alert">@TempData["ReorderError"]</p>}
 <section class="order-detail-box"><h2>Sản phẩm đã đặt</h2>
-@if(Model.CanReorder){<p>Chọn sách cần mua lại. Sử dụng giá hiện tại; số lượng bằng số lượng trong đơn, cộng với số đã có trong giỏ. Không áp dụng lại mã cũ.</p>}
-@using(Html.BeginForm("Reorder","OrderHistory",new {id=Model.OrderId},FormMethod.Post,new {onsubmit="return confirm('Thêm các sách đã chọn vào giỏ hàng với giá hiện tại?');"})) { @Html.AntiForgeryToken()
-foreach(var item in Model.Items){ <div class="order-item"><img src="@(String.IsNullOrWhiteSpace(item.CoverUrl)?Url.Content("~/Content/Images/default-book.jpg"):Url.Content(item.CoverUrl))" alt="" width="60" height="80" /><div><strong>@(item.Title ?? "Sách không còn thông tin")</strong><span>@item.Quantity × @item.UnitPrice.ToString("#,##0.##",vi) ₫ khi đặt</span>
-@if(Model.Status=="COMPLETED" && item.Available){<a class="order-link" href="@Url.Action("Write","Review",new{id=item.BookId})">@(item.Reviewed?"Đã đánh giá":"Đánh giá sản phẩm")</a>}
-@if(Model.CanReorder && shown.Add(item.BookId)){ if(item.Available){<span>Giá hiện tại: @item.CurrentPrice.ToString("#,##0.##",vi) ₫ · Trong giỏ: @item.InCart</span>} if(item.ReorderReason!=null){<span>@item.ReorderReason</span>}else{<label><input type="checkbox" name="books" value="@item.BookId" /> Chọn mua lại</label>}}</div><span class="order-money">@((item.UnitPrice*item.Quantity).ToString("#,##0.##",vi)) ₫</span></div> }
-if(Model.CanReorder && Model.Items.Any(x=>x.ReorderReason==null)){<button class="profile-primary order-reorder" type="submit">Thêm sách đã chọn vào giỏ</button>}}
+@if(displayCanReorder){<p>Chọn sách cần mua lại. Sử dụng giá hiện tại; số lượng bằng số lượng trong đơn, cộng với số đã có trong giỏ. Không áp dụng lại mã cũ.</p>}
+@using(Html.BeginForm("Reorder","OrderHistory",new {id=displayOrderId},FormMethod.Post,new {onsubmit="return confirm('Thêm các sách đã chọn vào giỏ hàng với giá hiện tại?');"})) { @Html.AntiForgeryToken()
+foreach(var item in displayItems){ <div class="order-item"><img src="@(String.IsNullOrWhiteSpace(item.CoverUrl)?Url.Content("~/Content/Images/default-book.jpg"):Url.Content(item.CoverUrl))" alt="" width="60" height="80" /><div><strong>@(item.Title ?? "Sách không còn thông tin")</strong><span>@item.Quantity × @item.UnitPrice.ToString("#,##0.##",vi) ₫ khi đặt</span>
+@if(displayStatus=="COMPLETED" && item.Available){<a class="order-link" href="@Url.Action("Write","Review",new{id=item.BookId})">@(item.Reviewed?"Đã đánh giá":"Đánh giá sản phẩm")</a>}
+@if(displayCanReorder && shown.Add(item.BookId)){ if(item.Available){<span>Giá hiện tại: @item.CurrentPrice.ToString("#,##0.##",vi) ₫ · Trong giỏ: @item.InCart</span>} if(item.ReorderReason!=null){<span>@item.ReorderReason</span>}else{<label><input type="checkbox" name="books" value="@item.BookId" /> Chọn mua lại</label>}}</div><span class="order-money">@((item.UnitPrice*item.Quantity).ToString("#,##0.##",vi)) ₫</span></div> }
+if(displayCanReorder && displayItems.Any(x=>x.ReorderReason==null)){<button class="profile-primary order-reorder" type="submit">Thêm sách đã chọn vào giỏ</button>}}
 </section>
-<section class="order-detail-box"><h2>Tổng tiền đơn hàng</h2>@if(!String.IsNullOrWhiteSpace(Model.Voucher)){<p>Mã Voucher hiện tại: @Model.Voucher</p>}<p>Tiền sản phẩm: @Model.Subtotal.ToString("#,##0.##",vi) ₫</p><p>Giảm giá: @Model.Discount.ToString("#,##0.##",vi) ₫</p><p>Phí vận chuyển: @Model.Shipping.ToString("#,##0.##",vi) ₫</p><p><strong>Tổng thanh toán: <span class="order-money">@((Model.Total ?? (Model.Subtotal-Model.Discount+Model.Shipping)).ToString("#,##0.##",vi)) ₫</span></strong></p></section>
-@if(Model.CanCancel){<p><button type="button" class="order-cancel-button" data-cancel-order="@Model.OrderId" data-order-code="@Model.Code">Hủy đơn hàng</button></p>}
+<section class="order-detail-box"><h2>Tổng tiền đơn hàng</h2>@if(!String.IsNullOrWhiteSpace(displayVoucher)){<p>Mã Voucher hiện tại: @displayVoucher</p>}<p>Tiền sản phẩm: @displaySubtotal.ToString("#,##0.##",vi) ₫</p><p>Giảm giá: @displayDiscount.ToString("#,##0.##",vi) ₫</p><p>Phí vận chuyển: @displayShipping.ToString("#,##0.##",vi) ₫</p><p><strong>Tổng thanh toán: <span class="order-money">@((displayTotal ?? (displaySubtotal-displayDiscount+displayShipping)).ToString("#,##0.##",vi)) ₫</span></strong></p></section>
+@if(displayCanCancel){<p><button type="button" class="order-cancel-button" data-cancel-order="@displayOrderId" data-order-code="@displayCode">Hủy đơn hàng</button></p>}
 <a class="order-link" href="@Url.Action("Index")">← Quay lại đơn hàng của tôi</a></section></div>
 @Html.Partial("_CancelOrderModal")
-@section scripts { <script src="@Url.Content("~/Scripts/order-cancel.js")?v=20261211"></script> }
+@section scripts { <script src="@Url.Content("~/Scripts/Customer/order-cancel.js")?v=20261211"></script> }

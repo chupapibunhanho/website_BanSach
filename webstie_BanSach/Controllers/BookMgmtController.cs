@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
 using webstie_BanSach.Business;
+using webstie_BanSach.Models;
 
 namespace webstie_BanSach.Controllers
 {
@@ -13,8 +14,7 @@ namespace webstie_BanSach.Controllers
 
         public ActionResult BookList()
         {
-            var filters = _bookBusiness.GetDropdownData(includeAuthors: false);
-            return View(filters.Data);
+            return View();
         }
 
         public ActionResult AddBook()
@@ -54,7 +54,7 @@ namespace webstie_BanSach.Controllers
         [HttpPost]
         public JsonResult Insert(string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, string txt_AuthorIds = null, decimal? coverPrice = null)
         {
-            if (!ModelState.IsValid) return Json(new { ErrCode = 0, ErrDesc = "Dữ liệu sách không hợp lệ." });
+            if (!ModelState.IsValid) return Json(new FunctResult<object> { ErrCode = (int)EnumErrCode.InvalidInput, ErrDesc = "Dữ liệu sách không hợp lệ." });
             var authorIds = ParseIds(txt_AuthorIds);
             var result = _bookBusiness.Create(txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, authorIds, coverPrice);
             return Json(result, JsonRequestBehavior.AllowGet);
@@ -63,7 +63,7 @@ namespace webstie_BanSach.Controllers
         [HttpPost]
         public JsonResult Update(long txt_BookId, string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, bool chk_IsDeleted = false, string txt_AuthorIds = null, decimal? coverPrice = null, int? originalStock = null)
         {
-            if (!ModelState.IsValid) return Json(new { ErrCode = 0, ErrDesc = "Dữ liệu sách không hợp lệ." });
+            if (!ModelState.IsValid) return Json(new FunctResult<object> { ErrCode = (int)EnumErrCode.InvalidInput, ErrDesc = "Dữ liệu sách không hợp lệ." });
             var authorIds = ParseIds(txt_AuthorIds);
             var result = _bookBusiness.Update(txt_BookId, txt_ISBN13, txt_Title, txt_Price, txt_CategoryId, txt_PublisherId, txt_Stock, txt_CoverUrl, txt_Description, chk_Active, chk_IsDeleted, authorIds, coverPrice, originalStock);
             return Json(result, JsonRequestBehavior.AllowGet);
@@ -79,7 +79,7 @@ namespace webstie_BanSach.Controllers
         [HttpPost]
         public JsonResult Upload(System.Web.HttpPostedFileBase cover)
         {
-            var invalid = new { ErrCode = 0, ErrDesc = "Chọn ảnh PNG hoặc JPEG tối đa 3 MB và 12 triệu điểm ảnh." };
+            var invalid = new FunctResult<object> { ErrCode = (int)EnumErrCode.InvalidInput, ErrDesc = "Chọn ảnh PNG hoặc JPEG tối đa 3 MB và 12 triệu điểm ảnh." };
             if (cover == null || cover.ContentLength <= 0 || cover.ContentLength > 3 * 1024 * 1024)
                 return Json(invalid);
             try
@@ -93,7 +93,7 @@ namespace webstie_BanSach.Controllers
                     System.IO.Directory.CreateDirectory(Server.MapPath(folder));
                     var path = folder + Guid.NewGuid().ToString("N") + (png ? ".png" : ".jpg");
                     image.Save(Server.MapPath(path), png ? System.Drawing.Imaging.ImageFormat.Png : System.Drawing.Imaging.ImageFormat.Jpeg);
-                    return Json(new { ErrCode = 1, Data = Url.Content(path) });
+                    return Json(new FunctResult<string> { ErrCode = 1, ErrDesc = "Đã tải ảnh", Data = Url.Content(path) });
                 }
             }
             catch (Exception ex) when (ex is ArgumentException || ex is OutOfMemoryException ||
