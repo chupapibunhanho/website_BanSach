@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Web.Mvc;
 using webstie_BanSach.Business;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
@@ -9,16 +10,22 @@ namespace webstie_BanSach.Controllers
     {
         private readonly CategoryMgmt_ctrl _categoryBusiness = new CategoryMgmt_ctrl();
 
+        [RequirePermission(Permissions.Categories)]
+        [HttpGet]
         public ActionResult CategoryList()
         {
             return View();
         }
 
+        [RequirePermission(Permissions.Categories)]
+        [HttpGet]
         public ActionResult AddCategory()
         {
             return View();
         }
 
+        [RequirePermission(Permissions.Categories)]
+        [HttpGet]
         public ActionResult UpdateCategory(int? id)
         {
             if (!id.HasValue || id.Value <= 0) return RedirectToAction("CategoryList");
@@ -27,6 +34,7 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [RequirePermission(Permissions.Categories)]
         [HttpPost]
         public JsonResult GetCategoryList(string keyword, string status, int page = 1, string sortBy = "UpdatedAtUtc", string sortDir = "desc")
         {
@@ -34,6 +42,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Categories)]
         [HttpGet]
         public JsonResult GetCategoryInfo(int id)
         {
@@ -41,6 +50,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Categories)]
         [HttpPost]
         public JsonResult Insert(string txt_CategoryCode, string txt_Name, int? parentId)
         {
@@ -48,6 +58,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Categories)]
         [HttpPost]
         public JsonResult Update(int txt_CategoryId, string txt_CategoryCode, string txt_Name, bool chk_IsDeleted = false, int? parentId = null)
         {
@@ -55,6 +66,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Categories)]
         [HttpPost]
         public JsonResult Delete(int id)
         {

@@ -1,3 +1,4 @@
+@using webstie_BanSach.Security.Rbac
 @model webstie_BanSach.Models.Book
 @{
     var average = Math.Max(0, Math.Min(5, Model.AverageRating));
@@ -37,9 +38,15 @@
         </div>
     </div>
     <div class="mt-auto card-actions" role="group" aria-label="Hành động sản phẩm" style="padding: 0.75rem;">
+        @if (!User.Identity.IsAuthenticated || PermissionService.Default.Can(User, Permissions.Cart))
+        {
         <button type="button" class="btn btn-sm btn-add-to-cart" data-cart-add="@Model.BookId" data-stock="@Model.Stock" title="@(Model.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")" @(Model.Stock <= 0 ? "disabled" : "")>
             <i class="bi @(Model.Stock <= 0 ? "bi-slash-circle" : "bi-cart-plus")" aria-hidden="true"></i><span>@(Model.Stock <= 0 ? "Hết hàng" : "Thêm vào giỏ")</span>
         </button>
+        }
+        @if (!User.Identity.IsAuthenticated || PermissionService.Default.Can(User, Permissions.Wishlist))
+        {
         <button type="button" class="btn btn-sm btn-wishlist wishlist-btn" data-wishlist-id="@Model.BookId" title="Yêu thích" aria-label="Yêu thích" aria-pressed="false"><i class="bi bi-heart" aria-hidden="true"></i></button>
+        }
     </div>
 </div>

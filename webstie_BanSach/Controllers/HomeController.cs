@@ -8,11 +8,13 @@ using System.Web;
 using System.Web.Hosting;
 using System.Web.Mvc;
 using webstie_BanSach.Models;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
     public class HomeController : Controller
     {
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult BestSellersPartial()
         {
@@ -30,6 +32,7 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult NewestPartial()
         {
@@ -45,6 +48,7 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult CategoriesPartial()
         {
@@ -101,6 +105,8 @@ namespace webstie_BanSach.Controllers
             base.OnResultExecuted(context);
         }
 #endif
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult Index()
         {
             using (var db = new DatabaseDataContext())
@@ -151,6 +157,8 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult About()
         {
             ViewBag.Message = "Your application description page.";
@@ -158,6 +166,8 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult Contact()
         {
             ViewBag.Message = "Your contact page.";

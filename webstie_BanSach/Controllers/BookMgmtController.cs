@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
 using webstie_BanSach.Business;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
@@ -11,17 +12,23 @@ namespace webstie_BanSach.Controllers
     {
         private readonly BookMgmt_ctrl _bookBusiness = new BookMgmt_ctrl();
 
+        [RequirePermission(Permissions.Books)]
+        [HttpGet]
         public ActionResult BookList()
         {
             var filters = _bookBusiness.GetDropdownData(includeAuthors: false);
             return View(filters.Data);
         }
 
+        [RequirePermission(Permissions.Books)]
+        [HttpGet]
         public ActionResult AddBook()
         {
             return View();
         }
 
+        [RequirePermission(Permissions.Books)]
+        [HttpGet]
         public ActionResult UpdateBook(long? id)
         {
             if (!id.HasValue || id.Value <= 0) return RedirectToAction("BookList");
@@ -30,6 +37,7 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpPost]
         public JsonResult GetBookList(string keyword, int? categoryId, int? publisherId, string status, int page = 1, string sortBy = "UpdatedAtUtc", string sortDir = "desc")
         {
@@ -37,6 +45,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpGet]
         public JsonResult GetDropdownData(bool includeAuthors = true)
         {
@@ -44,6 +53,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpGet]
         public JsonResult GetBookInfo(long id)
         {
@@ -51,6 +61,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpPost]
         public JsonResult Insert(string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, string txt_AuthorIds = null, decimal? coverPrice = null)
         {
@@ -60,6 +71,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpPost]
         public JsonResult Update(long txt_BookId, string txt_ISBN13, string txt_Title, decimal? txt_Price, int? txt_CategoryId, int? txt_PublisherId, int? txt_Stock, string txt_CoverUrl, string txt_Description, bool chk_Active = true, bool chk_IsDeleted = false, string txt_AuthorIds = null, decimal? coverPrice = null, int? originalStock = null)
         {
@@ -69,6 +81,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpPost]
         public JsonResult Delete(long id)
         {
@@ -76,6 +89,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Books)]
         [HttpPost]
         public JsonResult Upload(System.Web.HttpPostedFileBase cover)
         {

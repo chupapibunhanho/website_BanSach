@@ -7,11 +7,13 @@ using webstie_BanSach.Models;
 using webstie_BanSach.ViewModels;
 using webstie_BanSach.Services;
 using webstie_BanSach.Security;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
     public class BookController : Controller
     {
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Index(int? categoryId, int page = 1, string q = null, int? authorId = null, int? publisherId = null,
             decimal? minPrice = null, decimal? maxPrice = null, int? minRating = null, string stock = null, string sort = null)
@@ -108,6 +110,7 @@ namespace webstie_BanSach.Controllers
         private static string NormalizeSearch(string text) { return Regex.Replace((text ?? "").Trim(), @"\s+", " "); }
         private static string EscapeLike(string text) { return text.Replace("~", "~~").Replace("%", "~%").Replace("_", "~_").Replace("[", "~["); }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Search(string q)
         {
@@ -128,6 +131,7 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Details(long id)
         {
@@ -135,8 +139,9 @@ namespace webstie_BanSach.Controllers
             {
                 var book = db.Books.FirstOrDefault(b => b.BookId == id && b.Active && !b.IsDeleted);
                 if (book == null) return HttpNotFound();
-                var principal=User as CustomerPrincipal; long customerId;
-                if(principal!=null && principal.Identity.IsAuthenticated && principal.IsInRole("CUSTOMER") && long.TryParse(principal.Identity.Name,out customerId)) ViewBag.ReviewState=new ReviewService().GetState(db,customerId,id);
+                var principal = User as CustomerPrincipal;
+                if (PermissionService.Default.Can(principal, Permissions.Review))
+                    ViewBag.ReviewState = new ReviewService().GetState(db, principal.UserId, id);
                 var authorIds = db.BookAuthors.Where(a => a.BookId == id).Select(a => a.AuthorId).ToList();
                 var authors = db.Authors.Where(a => authorIds.Contains(a.AuthorId) && !a.IsDeleted).Select(a => a.AuthorName).ToList();
                 var category = db.Categories.Where(c => c.CategoryId == book.CategoryId && !c.IsDeleted).Select(c => c.Name).FirstOrDefault();
@@ -166,6 +171,7 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Reviews(long id, int? rating = null, string sort = "newest", int page = 1)
         {
@@ -194,6 +200,7 @@ namespace webstie_BanSach.Controllers
             return new ReviewPageViewModel { BookId = id, Reviews = reviews, Rating = rating, Sort = sort, Page = page, TotalPages = pages, TotalCount = count };
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Recent(string ids)
         {
@@ -221,6 +228,7 @@ namespace webstie_BanSach.Controllers
                 b.SoldCount = sales.TryGetValue(b.BookId, out var sold) ? sold.Total : 0; var rank = top.IndexOf(b.BookId); if (rank >= 0 && rank < 3) b.SalesRank = rank + 1; }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult QuickView(long id)
         {

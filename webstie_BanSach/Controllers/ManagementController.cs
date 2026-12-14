@@ -5,6 +5,7 @@ using System;
 using System.Web.Mvc;
 using System.Text.RegularExpressions;
 using webstie_BanSach.Business;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
@@ -21,13 +22,19 @@ namespace webstie_BanSach.Controllers
 
     public class CustomerMgmtController : ManagementBase
     {
+        [RequirePermission(Permissions.Customers)]
+        [HttpGet]
         public ActionResult CustomerList()
         {
             return Page("Khách hàng", "CustomerList", @"SELECT UserId Id, Email Code, FullName Label, IsActive Active
                 FROM Users u JOIN Roles r ON u.RoleId=r.RoleId WHERE RoleName='CUSTOMER'");
         }
 
+        [RequirePermission(Permissions.Customers)]
+        [HttpGet]
         public ActionResult CustomerDetail(long? id) => LoadCustomer(id, false);
+        [RequirePermission(Permissions.Customers)]
+        [HttpGet]
         public ActionResult UpdateCustomer(long? id) => LoadCustomer(id, true);
 
         private ActionResult LoadCustomer(long? id, bool edit)
@@ -60,6 +67,7 @@ namespace webstie_BanSach.Controllers
 
         private const string CustomerOnly = " WHERE UserId={0} AND RoleId IN (SELECT RoleId FROM Roles WHERE RoleName='CUSTOMER')";
 
+        [RequirePermission(Permissions.Customers)]
         [HttpPost]
         public JsonResult Update(long id, string email, string fullName, bool? active)
         {
@@ -71,6 +79,7 @@ namespace webstie_BanSach.Controllers
                 id, email, fullName, active.Value);
         }
 
+        [RequirePermission(Permissions.Customers)]
         [HttpPost]
         public JsonResult Delete(long id)
         {
@@ -84,10 +93,17 @@ namespace webstie_BanSach.Controllers
             return Page("Mã giảm giá", "CouponList", @"SELECT CouponId Id, Code, Type Label, Value Amount,
                 MaxUses [Limit], UsedCount Used, IsActive Active FROM Coupons", "Coupon", id);
         }
+        [RequirePermission(Permissions.Coupons)]
+        [HttpGet]
         public ActionResult CouponList() => Coupons(null);
+        [RequirePermission(Permissions.Coupons)]
+        [HttpGet]
         public ActionResult AddCoupon() => Coupons(0);
+        [RequirePermission(Permissions.Coupons)]
+        [HttpGet]
         public ActionResult UpdateCoupon(long? id) => Coupons(id);
 
+        [RequirePermission(Permissions.Coupons)]
         [HttpPost]
         public JsonResult Save(long id, string code, string label, decimal amount, int? limit, bool active)
         {
@@ -111,10 +127,17 @@ namespace webstie_BanSach.Controllers
             return Page("Phương thức thanh toán", "PaymentMethodList", @"SELECT CAST(MethodId AS bigint) Id,
                 MethodCode Code, MethodName Label, IsActive Active FROM PaymentMethods", "PaymentMethod", id);
         }
+        [RequirePermission(Permissions.Payments)]
+        [HttpGet]
         public ActionResult PaymentMethodList() => Methods(null);
+        [RequirePermission(Permissions.Payments)]
+        [HttpGet]
         public ActionResult AddPaymentMethod() => Methods(0);
+        [RequirePermission(Permissions.Payments)]
+        [HttpGet]
         public ActionResult UpdatePaymentMethod(long? id) => Methods(id);
 
+        [RequirePermission(Permissions.Payments)]
         [HttpPost]
         public JsonResult Save(long id, string code, string label, bool active)
         {
@@ -127,6 +150,8 @@ namespace webstie_BanSach.Controllers
 
     public class ReviewMgmtController : ManagementBase
     {
+        [RequirePermission(Permissions.Reviews)]
+        [HttpGet]
         public ActionResult ReviewList()
         {
             return Page("Đánh giá", "ReviewList", @"SELECT CAST(ReviewId AS bigint) Id, b.Title Code,
@@ -134,12 +159,15 @@ namespace webstie_BanSach.Controllers
                 FROM BookReviews r JOIN Books b ON b.BookId=r.BookId JOIN Users u ON u.UserId=r.UserId
                 WHERE r.IsDeleted=0");
         }
+        [RequirePermission(Permissions.Reviews)]
         [HttpPost]
         public JsonResult Save(long id, bool active) => Change("UPDATE BookReviews SET Approved={0},UpdatedAtUtc=SYSUTCDATETIME() WHERE ReviewId={1} AND IsDeleted=0",active,id);
     }
 
     public class RevenueController : ManagementBase
     {
+        [RequirePermission(Permissions.Revenue)]
+        [HttpGet]
         public ActionResult Revenue()
         {
             return Page("Doanh thu theo tháng", "Revenue", @"SELECT CONVERT(char(7),DATEADD(hour,7,CreatedAtUtc),120) Code,

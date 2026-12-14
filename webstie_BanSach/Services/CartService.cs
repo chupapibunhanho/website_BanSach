@@ -55,7 +55,7 @@ namespace webstie_BanSach.Services
 
         private static void LockUser(DatabaseDataContext db, long userId)
         {
-            if (!db.ExecuteQuery<long>("SELECT UserId FROM dbo.Users WITH (UPDLOCK,HOLDLOCK) WHERE UserId={0}", userId).Any())
+            if (!db.ExecuteQuery<long>("SELECT u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON u.RoleId=r.RoleId WHERE u.UserId={0} AND u.IsActive=1 AND r.RoleName='CUSTOMER'", userId).Any())
                 throw new InvalidOperationException("Tài khoản không hợp lệ.");
         }
 
@@ -92,7 +92,7 @@ namespace webstie_BanSach.Services
                 LockUser(db, userId);
                 var item = (from c in db.ShoppingCarts join i in db.CartItems on c.CartId equals i.CartId
                             where c.UserId == userId && i.CartItemId == itemId select i).SingleOrDefault();
-                if (item == null) throw new InvalidOperationException("Sản phẩm không còn trong giỏ hàng.");
+                if (item == null) throw new OwnedResourceNotFoundException();
                 var book = db.Books.SingleOrDefault(b => b.BookId == item.BookId && b.Active && !b.IsDeleted);
                 if (book == null || quantity > book.Stock) throw new InvalidOperationException("Sách không còn bán hoặc số lượng vượt tồn kho hiện tại.");
                 item.Quantity = quantity; db.SubmitChanges(); tx.Complete();
@@ -108,7 +108,7 @@ namespace webstie_BanSach.Services
                 LockUser(db, userId);
                 var items = (from c in db.ShoppingCarts join i in db.CartItems on c.CartId equals i.CartId
                              where c.UserId == userId && ids.Contains(i.CartItemId) select i).ToList();
-                if (items.Count != ids.Length) throw new InvalidOperationException("Một số sản phẩm không còn trong giỏ hàng.");
+                if (items.Count != ids.Length) throw new OwnedResourceNotFoundException();
                 db.CartItems.DeleteAllOnSubmit(items); db.SubmitChanges(); tx.Complete();
             }
         }

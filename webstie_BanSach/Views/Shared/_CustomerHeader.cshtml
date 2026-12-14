@@ -1,3 +1,4 @@
+@using webstie_BanSach.Security.Rbac
 @{
     var action = (ViewContext.RouteData.Values["action"] ?? "").ToString();
     var controller = (ViewContext.RouteData.Values["controller"] ?? "").ToString();
@@ -21,17 +22,23 @@
                 <a class="nav-link d-none d-md-block @(isHome ? "active" : "")" href="@Url.Action("Index", "Home")">TRANG CHỦ</a>
                 <a class="nav-link @(controller.Equals("Book", StringComparison.OrdinalIgnoreCase) ? "active" : "")" href="@Url.Action("Index", "Book")">DANH MỤC</a>
             </nav>
+            @if (!User.Identity.IsAuthenticated || PermissionService.Default.Can(User, Permissions.Cart))
+            {
             <a class="customer-icon btn btn-link ms-3 position-relative" href="@Url.Action("Index", "Cart")" aria-label="Giỏ hàng"><i class="bi bi-cart" aria-hidden="true"></i><span class="badge bg-danger" id="cart-badge" hidden></span></a>
+            }
+            @if (!User.Identity.IsAuthenticated || PermissionService.Default.Can(User, Permissions.Wishlist))
+            {
             <a class="customer-icon btn btn-link ms-3 position-relative" href="@Url.Action("Index", "Wishlist")" data-wishlist-open aria-label="Danh sách yêu thích"><i class="bi bi-heart" aria-hidden="true"></i><span class="badge bg-danger" id="wishlist-badge" hidden></span></a>
+            }
             @if (signedIn && account != null) {
-                <details class="customer-account ms-3"><summary class="btn customer-user-toggle" aria-label="Tài khoản @account.DisplayName">@if (User.IsInRole("CUSTOMER")) { <span class="customer-user-avatar" aria-hidden="true">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(account.DisplayName)</span> } else { <i class="bi bi-person-circle" aria-hidden="true"></i> }<span class="customer-account__name">@account.DisplayName</span></summary>
-                    <div class="customer-account__menu"><span class="customer-account__label">@account.DisplayName</span>@if (User.IsInRole("CUSTOMER")) { <a href="@Url.Action("Profile", "Account")">Hồ sơ cá nhân</a> } else { <span class="customer-account__disabled">Hồ sơ cá nhân</span> }@if (User.IsInRole("CUSTOMER")) { <a href="@Url.Action("Index", "OrderHistory")">Đơn hàng của tôi</a> } else { <span class="customer-account__disabled">Đơn hàng của tôi</span> }@if (User.IsInRole("CUSTOMER")) { <a href="@Url.Action("Index", "Wishlist")">Danh sách yêu thích</a> } else { <span class="customer-account__disabled">Danh sách yêu thích</span> }@if (User.IsInRole("CUSTOMER")) { <a href="@Url.Action("ChangePassword", "Account")">Đổi mật khẩu</a> } else { <span class="customer-account__disabled">Đổi mật khẩu</span> }
-                        @if (User.IsInRole("ADMIN")) { <a href="@Url.Action("Dashboard", "Dashboard")">Quản trị hệ thống</a> }
+                <details class="customer-account ms-3"><summary class="btn customer-user-toggle" aria-label="Tài khoản @account.DisplayName">@if (PermissionService.Default.Can(User, Permissions.ProfileRead)) { <span class="customer-user-avatar" aria-hidden="true">@webstie_BanSach.ViewModels.ProfileViewModel.InitialOf(account.DisplayName)</span> } else { <i class="bi bi-person-circle" aria-hidden="true"></i> }<span class="customer-account__name">@account.DisplayName</span></summary>
+                    <div class="customer-account__menu"><span class="customer-account__label">@account.DisplayName</span>@if (PermissionService.Default.Can(User, Permissions.ProfileRead)) { <a href="@Url.Action("Profile", "Account")">Hồ sơ cá nhân</a> } else { <span class="customer-account__disabled">Hồ sơ cá nhân</span> }@if (PermissionService.Default.Can(User, Permissions.OrdersRead)) { <a href="@Url.Action("Index", "OrderHistory")">Đơn hàng của tôi</a> } else { <span class="customer-account__disabled">Đơn hàng của tôi</span> }@if (PermissionService.Default.Can(User, Permissions.Wishlist)) { <a href="@Url.Action("Index", "Wishlist")">Danh sách yêu thích</a> } else { <span class="customer-account__disabled">Danh sách yêu thích</span> }@if (PermissionService.Default.Can(User, Permissions.Password)) { <a href="@Url.Action("ChangePassword", "Account")">Đổi mật khẩu</a> } else { <span class="customer-account__disabled">Đổi mật khẩu</span> }
+                        @if (PermissionService.Default.Can(User, Permissions.Dashboard)) { <a href="@Url.Action("Dashboard", "Dashboard")">Quản trị hệ thống</a> }
                         <form action="@Url.Action("Logout", "Account")" method="post">@Html.AntiForgeryToken()<button type="submit">Đăng xuất</button></form>
                     </div>
                 </details>
             } else {
-                <div class="customer-auth-links ms-3"><a href="@Url.Action("Login", "Account")">Đăng nhập</a><span aria-disabled="true" title="Chức năng chưa khả dụng">Đăng ký</span></div>
+                <div class="customer-auth-links ms-3"><a href="@Url.Action("Login", "Account")">Đăng nhập</a><a href="@Url.Action("Register", "Account")">Đăng ký</a></div>
             }
         </div>
     </div>

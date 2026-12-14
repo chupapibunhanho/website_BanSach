@@ -1,3 +1,4 @@
+@using webstie_BanSach.Security.Rbac
 @model webstie_BanSach.Services.OrderDetailModel
 @using webstie_BanSach.Services
 @{ ViewBag.Title="Chi tiết đơn hàng"; ViewBag.CancelOrigin="details"; ViewBag.CancelPage=1; var vi=System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); var shown=new System.Collections.Generic.HashSet<long>(); var results=TempData["ReorderResults"] as System.Collections.Generic.IList<string>; }
@@ -18,15 +19,15 @@ else { var steps=new[]{"PENDING","CONFIRMED","PROCESSING","SHIPPING","COMPLETED"
 @if(results!=null){<div class="order-detail-box" role="status"><strong>Kết quả mua lại</strong><ul>@foreach(var result in results){<li>@result</li>}</ul><a class="order-link" href="@Url.Action("Index","Cart")">Xem giỏ hàng</a></div>}
 @if(TempData["ReorderError"]!=null){<p role="alert">@TempData["ReorderError"]</p>}
 <section class="order-detail-box"><h2>Sản phẩm đã đặt</h2>
-@if(Model.CanReorder){<p>Chọn sách cần mua lại. Sử dụng giá hiện tại; số lượng bằng số lượng trong đơn, cộng với số đã có trong giỏ. Không áp dụng lại mã cũ.</p>}
+@if(PermissionService.Default.Can(User, Permissions.Reorder) && PermissionService.Default.Can(User, Permissions.Cart) && Model.CanReorder){<p>Chọn sách cần mua lại. Sử dụng giá hiện tại; số lượng bằng số lượng trong đơn, cộng với số đã có trong giỏ. Không áp dụng lại mã cũ.</p>}
 @using(Html.BeginForm("Reorder","OrderHistory",new {id=Model.OrderId},FormMethod.Post,new {onsubmit="return confirm('Thêm các sách đã chọn vào giỏ hàng với giá hiện tại?');"})) { @Html.AntiForgeryToken()
 foreach(var item in Model.Items){ <div class="order-item"><img src="@(String.IsNullOrWhiteSpace(item.CoverUrl)?Url.Content("~/Content/Images/default-book.jpg"):Url.Content(item.CoverUrl))" alt="" width="60" height="80" /><div><strong>@(item.Title ?? "Sách không còn thông tin")</strong><span>@item.Quantity × @item.UnitPrice.ToString("#,##0.##",vi) ₫ khi đặt</span>
-@if(Model.Status=="COMPLETED" && item.Available){<a class="order-link" href="@Url.Action("Write","Review",new{id=item.BookId})">@(item.Reviewed?"Đã đánh giá":"Đánh giá sản phẩm")</a>}
-@if(Model.CanReorder && shown.Add(item.BookId)){ if(item.Available){<span>Giá hiện tại: @item.CurrentPrice.ToString("#,##0.##",vi) ₫ · Trong giỏ: @item.InCart</span>} if(item.ReorderReason!=null){<span>@item.ReorderReason</span>}else{<label><input type="checkbox" name="books" value="@item.BookId" /> Chọn mua lại</label>}}</div><span class="order-money">@((item.UnitPrice*item.Quantity).ToString("#,##0.##",vi)) ₫</span></div> }
-if(Model.CanReorder && Model.Items.Any(x=>x.ReorderReason==null)){<button class="profile-primary order-reorder" type="submit">Thêm sách đã chọn vào giỏ</button>}}
+@if(Model.Status=="COMPLETED" && item.Available && PermissionService.Default.Can(User, Permissions.Review)){<a class="order-link" href="@Url.Action("Write","Review",new{id=item.BookId})">@(item.Reviewed?"Đã đánh giá":"Đánh giá sản phẩm")</a>}
+@if(PermissionService.Default.Can(User, Permissions.Reorder) && PermissionService.Default.Can(User, Permissions.Cart) && Model.CanReorder && shown.Add(item.BookId)){ if(item.Available){<span>Giá hiện tại: @item.CurrentPrice.ToString("#,##0.##",vi) ₫ · Trong giỏ: @item.InCart</span>} if(item.ReorderReason!=null){<span>@item.ReorderReason</span>}else{<label><input type="checkbox" name="books" value="@item.BookId" /> Chọn mua lại</label>}}</div><span class="order-money">@((item.UnitPrice*item.Quantity).ToString("#,##0.##",vi)) ₫</span></div> }
+if(PermissionService.Default.Can(User, Permissions.Reorder) && PermissionService.Default.Can(User, Permissions.Cart) && Model.CanReorder && Model.Items.Any(x=>x.ReorderReason==null)){<button class="profile-primary order-reorder" type="submit">Thêm sách đã chọn vào giỏ</button>}}
 </section>
 <section class="order-detail-box"><h2>Tổng tiền đơn hàng</h2>@if(!String.IsNullOrWhiteSpace(Model.Voucher)){<p>Mã Voucher hiện tại: @Model.Voucher</p>}<p>Tiền sản phẩm: @Model.Subtotal.ToString("#,##0.##",vi) ₫</p><p>Giảm giá: @Model.Discount.ToString("#,##0.##",vi) ₫</p><p>Phí vận chuyển: @Model.Shipping.ToString("#,##0.##",vi) ₫</p><p><strong>Tổng thanh toán: <span class="order-money">@((Model.Total ?? (Model.Subtotal-Model.Discount+Model.Shipping)).ToString("#,##0.##",vi)) ₫</span></strong></p></section>
-@if(Model.CanCancel){<p><button type="button" class="order-cancel-button" data-cancel-order="@Model.OrderId" data-order-code="@Model.Code">Hủy đơn hàng</button></p>}
+@if(Model.CanCancel && PermissionService.Default.Can(User, Permissions.Cancel)){<p><button type="button" class="order-cancel-button" data-cancel-order="@Model.OrderId" data-order-code="@Model.Code">Hủy đơn hàng</button></p>}
 <a class="order-link" href="@Url.Action("Index")">← Quay lại đơn hàng của tôi</a></section></div>
 @Html.Partial("_CancelOrderModal")
 @section scripts { <script src="@Url.Content("~/Scripts/order-cancel.js")?v=20261211"></script> }

@@ -1,5 +1,6 @@
 ﻿using System.Web.Mvc;
 using webstie_BanSach.Business;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
@@ -8,11 +9,15 @@ namespace webstie_BanSach.Controllers
     {
         private readonly OrderMgmt_ctrl _biz = new OrderMgmt_ctrl();
 
+        [RequirePermission(Permissions.Orders)]
+        [HttpGet]
         public ActionResult OrderList()
         {
             return View();
         }
 
+        [RequirePermission(Permissions.Orders)]
+        [HttpGet]
         public ActionResult OrderDetail(long? id)
         {
             if (!id.HasValue || id.Value <= 0) return RedirectToAction("OrderList");
@@ -21,6 +26,8 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [RequirePermission(Permissions.Orders)]
+        [HttpGet]
         public ActionResult UpdateOrder(long? id)
         {
             if (!id.HasValue || id.Value <= 0) return RedirectToAction("OrderList");
@@ -29,6 +36,7 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [RequirePermission(Permissions.Orders)]
         [HttpPost]
         public JsonResult GetOrderList(string keyword, string status, string paymentStatus, int page = 1, string sortBy = "CreatedAtUtc", string sortDir = "desc")
         {
@@ -36,6 +44,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Orders)]
         [HttpGet]
         public JsonResult GetOrderInfo(long id)
         {
@@ -43,6 +52,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Orders)]
         [HttpGet]
         public JsonResult GetPaymentMethods()
         {
@@ -50,6 +60,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Orders)]
         [HttpPost]
         public JsonResult Update(long txt_OrderId, string txt_StatusCode, string expectedStatus, string txt_CarrierName, string txt_TrackingNumber, string reason)
         {

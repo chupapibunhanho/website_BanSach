@@ -14,7 +14,7 @@ namespace webstie_BanSach.Services {
                 db.Connection.Open();
                 if(!db.ExecuteQuery<long>("SELECT u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON r.RoleId=u.RoleId WHERE u.UserId={0} AND u.IsActive=1 AND UPPER(r.RoleName)='CUSTOMER'",userId).Any()) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
                 var locked=db.ExecuteQuery<long>("SELECT OrderId FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderId={0} AND UserId={1}",orderId,userId).ToList();
-                if(locked.Count!=1) throw new InvalidOperationException("Không tìm thấy đơn hàng.");
+                if(locked.Count!=1) throw new OwnedResourceNotFoundException();
                 var order=(from o in db.Orders join p in db.PaymentMethods on o.PaymentMethodId equals (int?)p.MethodId into methods from p in methods.DefaultIfEmpty()
                            where o.OrderId==orderId && o.UserId==userId select new {o.OrderId,o.OrderCode,o.BuyerName,o.BuyerEmail,o.StatusCode,o.PaymentStatusCode,o.CreatedAtUtc,o.Subtotal,o.DiscountTotal,o.ShippingFee,MethodCode=p==null?null:p.MethodCode,MethodName=p==null?null:p.MethodName}).Single();
                 if(order.StatusCode.ToUpperInvariant()=="CANCELLED") {tx.Complete();return new OrderCancellationResult {Cancelled=false};}

@@ -25,7 +25,7 @@ namespace webstie_BanSach.Services
                 }
                 if (userId.HasValue)
                 {
-                    var locked = db.ExecuteQuery<long>("SELECT UserId FROM dbo.Users WITH (UPDLOCK,HOLDLOCK) WHERE UserId={0} AND IsActive=1", userId.Value).ToList();
+                    var locked = db.ExecuteQuery<long>("SELECT u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON u.RoleId=r.RoleId WHERE u.UserId={0} AND u.IsActive=1 AND r.RoleName='CUSTOMER'", userId.Value).ToList();
                     if (locked.Count != 1) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
                     var accountEmail = db.Users.Where(x => x.UserId == userId.Value).Select(x => x.Email).Single();
                     if (!string.Equals((accountEmail ?? "").Trim(), (email ?? "").Trim(), StringComparison.OrdinalIgnoreCase))

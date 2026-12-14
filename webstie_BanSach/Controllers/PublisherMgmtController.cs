@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Web.Mvc;
 using webstie_BanSach.Business;
+using webstie_BanSach.Security.Rbac;
 
 namespace webstie_BanSach.Controllers
 {
@@ -9,12 +10,19 @@ namespace webstie_BanSach.Controllers
     {
         private readonly PublisherMgmt_ctrl _biz = new PublisherMgmt_ctrl();
 
+        [RequirePermission(Permissions.Publishers)]
+        [HttpGet]
         public ActionResult PublisherList() { return View(); }
+        [RequirePermission(Permissions.Publishers)]
+        [HttpGet]
         public ActionResult AddPublisher() { return View(); }
+        [RequirePermission(Permissions.Publishers)]
+        [HttpGet]
         public ActionResult UpdatePublisher(int? id) {
             if (!id.HasValue || id.Value <= 0) return RedirectToAction("PublisherList");
             ViewBag.PublisherId = id; return View(); }
 
+        [RequirePermission(Permissions.Publishers)]
         [HttpPost]
         public JsonResult GetPublisherList(string keyword, string status, int page = 1, string sortBy = "UpdatedAtUtc", string sortDir = "desc")
         {
@@ -22,6 +30,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Publishers)]
         [HttpGet]
         public JsonResult GetPublisherInfo(int id)
         {
@@ -29,6 +38,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Publishers)]
         [HttpPost]
         public JsonResult Insert(string txt_PublisherName)
         {
@@ -36,6 +46,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Publishers)]
         [HttpPost]
         public JsonResult Update(int txt_PublisherId, string txt_PublisherName, bool chk_IsDeleted = false)
         {
@@ -43,6 +54,7 @@ namespace webstie_BanSach.Controllers
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
+        [RequirePermission(Permissions.Publishers)]
         [HttpPost]
         public JsonResult Delete(int id)
         {

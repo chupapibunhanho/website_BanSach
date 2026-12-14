@@ -30,7 +30,7 @@ namespace webstie_BanSach.Services {
                         Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,Total=o.GrandTotal }).SingleOrDefault();
                 if(order==null) return null;
                 order.Status=order.Status.ToUpperInvariant();
-                order.InventoryRecorded=OrderLedger.HasDebit(db,order.OrderId);
+                order.InventoryRecorded=OrderHistoryService.RecordedDebits(db, order.OrderId).Contains(order.OrderId);
                 order.Voucher=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId where r.OrderId==id && r.UserId==userId select c.Code).FirstOrDefault();
                 var rows=(from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty()
                           where o.UserId==userId && o.OrderId==id orderby i.OrderItemId
@@ -44,7 +44,8 @@ namespace webstie_BanSach.Services {
             }
         }
         public IList<string> Reorder(long userId,long id,long[] selected) {
-            var order=Get(userId,id); if(order==null || !order.CanReorder) throw new InvalidOperationException("Đơn hàng không tồn tại hoặc không thể mua lại.");
+            var order=Get(userId,id); if(order==null) throw new OwnedResourceNotFoundException();
+            if(!order.CanReorder) throw new InvalidOperationException("Đơn hàng không tồn tại hoặc không thể mua lại.");
             if(selected==null || selected.Length==0 || selected.Length>1000 || selected.Any(x=>x<=0)) throw new InvalidOperationException("Vui lòng chọn sản phẩm để mua lại.");
             var ids=selected.Distinct().ToArray(); var grouped=order.Items.GroupBy(x=>x.BookId).ToDictionary(x=>x.Key,x=>x.ToList());
             if(ids.Any(x=>!grouped.ContainsKey(x))) throw new InvalidOperationException("Sản phẩm không thuộc đơn hàng.");

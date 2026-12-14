@@ -24,6 +24,22 @@ namespace webstie_BanSach.Services
         public static string Payment(string value) { switch ((value ?? "").ToUpperInvariant()) { case "UNPAID": return "Chưa thanh toán"; case "PENDING": return "Chờ thanh toán"; case "PAID": return "Đã thanh toán"; case "FAILED": return "Thanh toán thất bại"; case "REFUNDED": return "Đã hoàn tiền"; default: return "Trạng thái khác: " + (value ?? "không có"); } }
     }
     public sealed class OrderHistoryService {
+        // Read models only. Never infer a debit or enable cancellation without evidence.
+        internal static List<long> RecordedDebits(DatabaseDataContext db, params long[] ownedIds)
+        {
+            var markers = string.Join(",", ownedIds.Select((v, i) => "{" + i + "}"));
+            try
+            {
+                return db.ExecuteQuery<long>("SELECT DISTINCT OrderId FROM dbo.StockMovement " +
+                    "WHERE Movement='DEBIT' AND OrderId IN (" + markers + ")", ownedIds.Cast<object>().ToArray()).ToList();
+            }
+            catch (System.Data.SqlClient.SqlException ex) when (ex.Number == 208)
+            {
+                System.Diagnostics.Trace.TraceWarning("StockMovement unavailable. Customer cancellation hidden.");
+                return new List<long>();
+            }
+        }
+
         public OrderHistoryPage Get(long userId, string query, string status, string period, string sort, int page) {
             if (userId <= 0) throw new ArgumentException("Tài khoản không hợp lệ.");
             query = (query ?? "").Trim(); if (query.Length > 100) throw new ArgumentException("Từ khóa tối đa 100 ký tự.");
@@ -52,8 +68,7 @@ namespace webstie_BanSach.Services
                     select new OrderHistoryCard { OrderId=o.OrderId,OrderCode=o.OrderCode,StatusCode=o.StatusCode,PaymentStatusCode=o.PaymentStatusCode,PaymentName=p==null?null:p.MethodName,PaymentCode=p==null?null:p.MethodCode,HasPayment=db.Payments.Any(payment=>payment.OrderId==o.OrderId && (payment.StatusCode!="FAILED" || payment.PaidAtUtc!=null)),CreatedAtUtc=o.CreatedAtUtc,Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,GrandTotal=o.GrandTotal }).ToList();
                 var ids=orders.Select(o=>o.OrderId).ToArray();
                 if(ids.Length>0) {
-                    var markers=string.Join(",",ids.Select((v,i)=>"{"+i+"}"));
-                    var recorded=db.ExecuteQuery<long>("SELECT DISTINCT OrderId FROM dbo.StockMovement WHERE Movement='DEBIT' AND OrderId IN ("+markers+")",ids.Cast<object>().ToArray()).ToList();
+                    var recorded = RecordedDebits(db, ids);
                     foreach(var card in orders) {
                         card.StatusCode=card.StatusCode.ToUpperInvariant();
                         card.InventoryRecorded=recorded.Contains(card.OrderId);
