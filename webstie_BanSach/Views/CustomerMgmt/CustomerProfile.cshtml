@@ -1,0 +1,94 @@
+@model webstie_BanSach.Controllers.CustomerProfile
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    bool edit = ViewBag.Edit;
+    ViewBag.Title = edit ? "Cập nhật khách hàng" : "Chi tiết khách hàng";
+}
+<div class="app-content-header">
+    <div class="container-fluid d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <h1 class="h3 mb-0">@ViewBag.Title #@Model.Id</h1>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary" href="@Url.Action("CustomerList")">Quay lại danh sách</a>
+            @if (!edit) {
+                <a class="btn btn-primary" href="@Url.Action("UpdateCustomer", new { id = Model.Id })">Cập nhật</a>
+            }
+        </div>
+    </div>
+</div>
+<div class="app-content"><div class="container-fluid"><div class="card"><div class="card-body">
+@if (edit) {
+    <form id="customerEdit" method="post" action="@Url.Action("Update")">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div class="mb-3">
+            <label class="form-label" for="fullName">Họ tên <span class="text-danger">*</span></label>
+            <input class="form-control" id="fullName" name="fullName" maxlength="128" value="@Model.FullName" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="email">Email <span class="text-danger">*</span></label>
+            <input class="form-control" type="email" id="email" name="email" maxlength="255" value="@Model.Email" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="ddlStatus">Trạng thái</label>
+            <select class="form-select" id="ddlStatus" name="active">
+                <option value="true" selected="@Model.Active">Hoạt động</option>
+                <option value="false" selected="@(!Model.Active)">Vô hiệu hóa</option>
+            </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Cập nhật</button>
+    </form>
+} else {
+    <h2 class="h5 mb-3">Thông tin tài khoản</h2>
+    <dl class="row gy-2">
+        <dt class="col-sm-3">Họ tên</dt><dd class="col-sm-9">@Model.FullName</dd>
+        <dt class="col-sm-3">Email</dt><dd class="col-sm-9 text-break">@Model.Email</dd>
+        <dt class="col-sm-3">Vai trò</dt><dd class="col-sm-9">Khách hàng</dd>
+        <dt class="col-sm-3">Ngày đăng ký (UTC)</dt><dd class="col-sm-9">@Model.Created.ToString("dd/MM/yyyy HH:mm")</dd>
+        <dt class="col-sm-3">Trạng thái</dt><dd class="col-sm-9"><span class="badge @(Model.Active ? "text-bg-success" : "text-bg-secondary")">@(Model.Active ? "Hoạt động" : "Đã vô hiệu hóa")</span></dd>
+    </dl>
+    <h2 class="h5 border-top pt-3">Địa chỉ nhận hàng (@Model.Addresses.Count)</h2>
+    if (Model.Addresses.Count == 0) { <p class="text-muted">Chưa lưu địa chỉ nhận hàng.</p> }
+    foreach (var address in Model.Addresses) {
+        <div class="py-2">
+            <strong>@address.RecipientName</strong> · @(address.PhoneNumber ?? "Chưa có số điện thoại")
+            @if (address.IsDefault) { <span class="badge text-bg-primary">Mặc định</span> }
+            <p>@address.AddressLine1, @address.City @address.PostalCode</p>
+        </div>
+    }
+    <h2 class="h5 border-top pt-3">Lịch sử đơn hàng (@Model.Orders.Count)</h2>
+    if (Model.Orders.Count == 0) { <p class="text-muted">Chưa có đơn hàng.</p> }
+    else {
+        <div class="table-responsive"><table class="table table-bordered table-hover align-middle">
+            <thead><tr><th>Mã đơn</th><th>Ngày đặt (UTC)</th><th>Số điện thoại</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thanh toán</th></tr></thead>
+            <tbody>
+            @foreach (var order in Model.Orders) {
+                <tr>
+                    <td><a href="@Url.Action("OrderDetail","OrderMgmt",new { id = order.OrderId })">@order.OrderCode</a></td>
+                    <td>@order.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm")</td><td>@order.BuyerPhone</td>
+                    <td>@((order.GrandTotal ?? 0m).ToString("N0")) đ</td><td>@order.StatusCode</td><td>@order.PaymentStatusCode</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+}
+</div></div></div></div>
+@section scripts {
+<script>
+$('#customerEdit').on('submit', function(e){
+    e.preventDefault();
+    var button = $(this).find('button').prop('disabled',true);
+    $.post(this.action, $(this).serialize(), function(result){
+        if (result.ErrCode === 1) {
+            showToast('Cập nhật khách hàng thành công','success');
+            setTimeout(function(){ location.assign('@Url.Action("CustomerList")'); },700);
+        } else {
+            showToast(result.Message,'error');
+            button.prop('disabled',false);
+        }
+    },'json').fail(function(){
+        showToast('Không thể cập nhật khách hàng.','error');
+        button.prop('disabled',false);
+    });
+});
+</script>
+}

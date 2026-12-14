@@ -50,6 +50,15 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Data.Linq" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Transactions" />
+    <Reference Include="System.IO.Compression" />
+    <Compile Include="Controllers\AdminAccess.cs" />
+    <Compile Include="Controllers\ManagementController.cs" />
+    <Compile Include="Business\Management.cs" />
+    <Content Include="App_Data\Admin.sql" />
+    <Content Include="Views\Shared\AdminLogin.cshtml" />
+    <Content Include="Views\Shared\Management.cshtml" />
+    <Content Include="Views\CustomerMgmt\CustomerProfile.cshtml" />
     <Reference Include="System.Net.Http.Formatting, Version=5.2.9.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
       <HintPath>packages\Microsoft.AspNet.WebApi.Client.5.2.9\lib\net45\System.Net.Http.Formatting.dll</HintPath>
     </Reference>
@@ -447,6 +456,7 @@
     <Content Include="Views\AuthorMgmt\AuthorList.cshtml" />
     <Content Include="Views\AuthorMgmt\UpdateAuthor.cshtml" />
     <Content Include="Views\BookMgmt\AddBook.cshtml" />
+    <Content Include="Views\BookMgmt\_AuthorPicker.cshtml" />
     <Content Include="Views\BookMgmt\BookList.cshtml" />
     <Content Include="Views\BookMgmt\UpdateBook.cshtml" />
     <Content Include="Views\CategoryMgmt\AddCategory.cshtml" />

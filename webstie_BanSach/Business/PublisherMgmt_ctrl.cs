@@ -149,6 +149,12 @@ namespace webstie_BanSach.Business
                     bool dup = db.Publishers.Any(x => x.PublisherId != publisherId && !x.IsDeleted && x.PublisherName.ToLower() == publisherName.ToLower());
                     if (dup) { result.ErrCode = (int)EnumErrCode.Existent; result.ErrDesc = "Tên nhà xuất bản đã tồn tại"; return result; }
                     p.PublisherName = publisherName;
+                    if (isDeleted && (db.Books.Any(x => x.PublisherId == publisherId)))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     p.IsDeleted = isDeleted;
                     p.UpdatedAtUtc = DateTime.UtcNow;
                     p.DeletedAtUtc = isDeleted ? (DateTime?)DateTime.UtcNow : null;
@@ -172,6 +178,12 @@ namespace webstie_BanSach.Business
                     var p = db.Publishers.FirstOrDefault(x => x.PublisherId == publisherId);
                     if (p == null) { result.ErrCode = (int)EnumErrCode.NotExist; result.ErrDesc = "Nhà xuất bản không tồn tại"; result.Data = false; return result; }
                     if (p.IsDeleted) { result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Nhà xuất bản đã được xóa trước đó"; result.Data = true; return result; }
+                    if ((db.Books.Any(x => x.PublisherId == publisherId)))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     p.IsDeleted = true; p.UpdatedAtUtc = DateTime.UtcNow; p.DeletedAtUtc = DateTime.UtcNow;
                     db.SubmitChanges();
                     result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Xóa nhà xuất bản thành công"; result.Data = true;

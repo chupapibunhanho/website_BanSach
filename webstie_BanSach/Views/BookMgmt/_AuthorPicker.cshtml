@@ -1,0 +1,119 @@
+<label class="form-label" for="authorSearch">Tác giả</label>
+<div id="authorPicker" class="position-relative">
+    <input class="form-control" type="search" id="authorSearch" autocomplete="off" disabled
+           placeholder="Đang tải tác giả…" role="combobox" aria-expanded="false"
+           aria-controls="authorResults" aria-autocomplete="list" />
+    <div id="authorResults" class="dropdown-menu w-100 overflow-auto shadow-sm"
+         style="max-height:14rem;min-width:0" role="listbox" aria-label="Gợi ý tác giả"></div>
+    <div id="authorTags" class="d-flex flex-wrap gap-1" aria-live="polite"></div>
+</div>
+<script>
+const authorPicker = (() => {
+    const root = document.getElementById('authorPicker');
+    const input = document.getElementById('authorSearch');
+    const results = document.getElementById('authorResults');
+    const tags = document.getElementById('authorTags');
+    const selected = new Map();
+    let authors = [], matches = [], cursor = -1;
+    const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+
+    function close() {
+        results.classList.remove('show');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        cursor = -1;
+    }
+    function highlight(index) {
+        if (!matches.length) return;
+        if (cursor >= 0) results.children[cursor].classList.remove('active');
+        cursor = (index + matches.length) % matches.length;
+        const item = results.children[cursor];
+        item.classList.add('active');
+        input.setAttribute('aria-activedescendant', item.id);
+        item.scrollIntoView({ block: 'nearest' });
+    }
+    function renderTags() {
+        tags.replaceChildren();
+        selected.forEach((name, id) => {
+            const tag = document.createElement('button');
+            tag.type = 'button';
+            tag.className = 'btn btn-sm mt-2 rounded-pill bg-primary-subtle text-primary-emphasis px-2 text-break';
+            tag.textContent = name + '  ×';
+            tag.setAttribute('aria-label', 'Bỏ tác giả ' + name);
+            tag.onclick = () => {
+                selected.delete(id);
+                renderTags();
+                input.focus();
+                search();
+            };
+            tags.append(tag);
+        });
+    }
+    function choose(author) {
+        selected.set(author.id, author.name);
+        input.value = '';
+        renderTags();
+        input.focus();
+        close();
+    }
+    function search() {
+        const words = normalize(input.value.trim()).split(/\s+/);
+        matches = authors.filter(a => !selected.has(a.id) && words.every(w => a.key.includes(w)));
+        results.replaceChildren();
+        cursor = -1;
+        input.removeAttribute('aria-activedescendant');
+        matches.forEach((a, i) => {
+            const option = document.createElement('div');
+            option.id = 'authorOption' + i;
+            option.className = 'dropdown-item text-wrap py-2';
+            option.style.cursor = 'pointer';
+            option.setAttribute('role', 'option');
+            option.textContent = a.name;
+            option.onclick = () => choose(a);
+            results.append(option);
+        });
+        if (!matches.length) {
+            const empty = document.createElement('div');
+            empty.className = 'px-3 py-2 text-muted small';
+            empty.textContent = input.value ? 'Không tìm thấy tác giả khác phù hợp.' :
+                authors.length ? 'Đã chọn tất cả tác giả.' : 'Chưa có tác giả.';
+            results.append(empty);
+        }
+        results.scrollTop = 0;
+        results.classList.add('show');
+        input.setAttribute('aria-expanded', 'true');
+    }
+    input.onfocus = input.onclick = input.oninput = search;
+    results.onmousedown = e => e.preventDefault();
+    input.onblur = close;
+    input.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); input.value = ''; close(); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!results.classList.contains('show')) search();
+            highlight(e.key === 'ArrowDown' ? cursor + 1 : cursor < 0 ? matches.length - 1 : cursor - 1);
+        }
+        if (e.key === 'Enter' && !e.isComposing) {
+            e.preventDefault();
+            if (!results.classList.contains('show')) search();
+            if (matches.length) choose(matches[Math.max(0, cursor)]);
+        }
+    };
+    return {
+        load(rows) {
+            authors = rows.map(a => ({ id: String(a.Id), name: a.Name, key: normalize(a.Name) }));
+            input.disabled = false;
+            input.placeholder = 'Tìm theo tên, có thể chọn nhiều tác giả';
+        },
+        restore(ids) {
+            selected.clear();
+            ids.forEach(id => {
+                const author = authors.find(a => a.id === String(id));
+                selected.set(String(id), author ? author.name : 'Tác giả ngừng hoạt động #' + id);
+            });
+            renderTags();
+        },
+        value() { return Array.from(selected.keys()).join(','); }
+    };
+})();
+</script>

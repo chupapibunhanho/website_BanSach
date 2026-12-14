@@ -314,12 +314,7 @@ namespace webstie_BanSach.Business
 
                     if (authorIds != null)
                     {
-                        var validAuthorIds = authorIds.Where(id => id > 0).Distinct().ToList();
-                        foreach (var aid in validAuthorIds)
-                        {
-                            if (db.Authors.Any(a => a.AuthorId == aid && !a.IsDeleted))
-                                db.BookAuthors.InsertOnSubmit(new BookAuthor { BookId = book.BookId, AuthorId = aid });
-                        }
+                        AddAuthors(db, book.BookId, authorIds);
                         db.SubmitChanges();
                     }
 
@@ -336,6 +331,14 @@ namespace webstie_BanSach.Business
             return result;
         }
 
+        private static void AddAuthors(DatabaseDataContext db, long bookId, List<int> ids)
+        {
+            if (ids.Count == 0) return;
+            var activeIds = db.Authors.Where(a => !a.IsDeleted && ids.Contains(a.AuthorId))
+                .Select(a => a.AuthorId).ToList();
+            foreach (var id in activeIds)
+                db.BookAuthors.InsertOnSubmit(new BookAuthor { BookId = bookId, AuthorId = id });
+        }
         public FunctResult<object> Update(long bookId, string isbn13, string title, decimal? price, int? categoryId, int? publisherId, int? stock, string coverUrl, string description, bool active, bool isDeleted, List<int> authorIds)
         {
             var result = new FunctResult<object>();
@@ -385,17 +388,9 @@ namespace webstie_BanSach.Business
                     book.DeletedAtUtc = isDeleted ? (DateTime?)DateTime.UtcNow : null;
 
                     var oldAuthors = db.BookAuthors.Where(ba => ba.BookId == bookId).ToList();
-                    if (oldAuthors.Any()) db.BookAuthors.DeleteAllOnSubmit(oldAuthors);
-                    if (authorIds != null)
-                    {
-                        var validAuthorIds = authorIds.Where(id => id > 0).Distinct().ToList();
-                        foreach (var aid in validAuthorIds)
-                        {
-                            if (db.Authors.Any(a => a.AuthorId == aid && !a.IsDeleted))
-                                db.BookAuthors.InsertOnSubmit(new BookAuthor { BookId = bookId, AuthorId = aid });
-                        }
-                    }
-
+                    var selected = authorIds ?? new List<int>();
+                    db.BookAuthors.DeleteAllOnSubmit(oldAuthors.Where(a => !selected.Contains(a.AuthorId)));
+                    AddAuthors(db, bookId, selected.Except(oldAuthors.Select(a => a.AuthorId)).ToList());
                     db.SubmitChanges();
 
                     result.ErrCode = (int)EnumErrCode.Success;

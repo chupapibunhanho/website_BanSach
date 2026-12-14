@@ -1,0 +1,11 @@
+spec=C:/UserHome/Project/C#Winform/website_BanSach/build/bookstore_model.spec
+parsed classes=126 rels=22 deps=108 diagrams=4
+project=WEBSITE_BAN_SACH
+classes created=126
+associations created=22
+dependencies created=108
+diagram=BookStore - Complete Class Diagram shapes=126
+diagram=BookStore - Domain Model (18 entities) shapes=26
+diagram=BookStore - DTOs & Contracts shapes=56
+diagram=BookStore - Services & Controllers Architecture shapes=52
+saved=true

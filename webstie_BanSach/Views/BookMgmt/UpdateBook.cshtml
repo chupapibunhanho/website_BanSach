@@ -35,12 +35,13 @@
                     <select class="form-select" id="ddlPublisher"><option value="">-- Chọn NXB --</option></select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Tác giả (giữ Ctrl để chọn nhiều)</label>
-                    <select class="form-select" id="ddlAuthors" multiple size="4"></select>
+                    @Html.Partial("_AuthorPicker")
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Giá <span class="text-danger">*</span></label>
                     <input type="number" class="form-control" id="txtPrice" min="0" step="1000" />
+                    <label for="coverPrice" class="form-label mt-2">Giá bìa (đ)</label>
+                    <input class="form-control" type="number" id="coverPrice" min="0" required />
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Tồn kho</label>
@@ -49,6 +50,7 @@
                 <div class="col-md-6">
                     <label class="form-label">Ảnh bìa (URL)</label>
                     <input type="text" class="form-control" id="txtCoverUrl" maxlength="512" />
+                    <input type="file" class="form-control mt-2" accept="image/png,image/jpeg" aria-label="Tải ảnh bìa" onchange="uploadBookCover(this)" />
                 </div>
                 <div class="col-12">
                     <label class="form-label">Mô tả</label>
@@ -63,7 +65,7 @@
                     </select>
                 </div>
                 <div class="col-12">
-                    <button type="submit" class="btn btn-primary" id="btnSave">Cập nhật</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave" disabled>Cập nhật</button>
                 </div>
             </form>
         </div></div>
@@ -82,7 +84,7 @@
             if (!res || res.ErrCode !== 1 || !res.Data) { showToast((res && res.ErrDesc) || 'Không tải được dropdown', 'error'); return; }
             (res.Data.Categories || []).forEach(function (c) { $('#ddlCategory').append('<option value="' + c.Id + '">' + escapeHtml(c.Name) + '</option>'); });
             (res.Data.Publishers || []).forEach(function (p) { $('#ddlPublisher').append('<option value="' + p.Id + '">' + escapeHtml(p.Name) + '</option>'); });
-            (res.Data.Authors || []).forEach(function (a) { $('#ddlAuthors').append('<option value="' + a.Id + '">' + escapeHtml(a.Name) + '</option>'); });
+            authorPicker.load(res.Data.Authors || []);
         }, function (xhr, status, error) {
             console.error('[BookMgmt] GetDropdownData error:', { status: status, error: error, httpStatus: xhr.status, responseText: xhr.responseText });
             showToast('Lỗi tải dropdown [HTTP ' + xhr.status + ']', 'error');
@@ -101,14 +103,14 @@
                     $('#txtTitle').val(d.Title || '');
                     $('#ddlCategory').val(d.CategoryId || '');
                     $('#ddlPublisher').val(d.PublisherId || '');
-                    $('#txtPrice').val(d.Price);
+                    $('#txtPrice').val(d.Price); $('#coverPrice').val(d.CoverPrice || d.Price);
                     $('#txtStock').val(d.Stock);
                     $('#txtCoverUrl').val(d.CoverUrl || '');
                     $('#txtDescription').val(d.Description || '');
                     var st = d.IsDeleted ? 'deleted' : (d.Active ? 'active' : 'inactive');
                     $('#ddlStatus').val(st);
-                    var ids = (d.AuthorIds || []).map(function (x) { return String(x); });
-                    $('#ddlAuthors option').each(function () { $(this).prop('selected', ids.indexOf($(this).val()) >= 0); });
+                    authorPicker.restore(d.AuthorIds || []);
+                    document.getElementById('btnSave').disabled = document.getElementById('authorSearch').disabled;
                 } else {
                     showToast((res && res.ErrDesc ? res.ErrDesc : 'Không thể tải thông tin sách') + (res && res.ErrCode !== undefined ? ' [ErrCode: ' + res.ErrCode + ']' : ''), 'error');
                 }
@@ -127,7 +129,7 @@
             txt_BookId: bookId,
             txt_ISBN13: $.trim($('#txtISBN13').val()),
             txt_Title: $.trim($('#txtTitle').val()),
-            txt_Price: $('#txtPrice').val(),
+            coverPrice: $('#coverPrice').val(), txt_Price: $('#txtPrice').val(),
             txt_CategoryId: $('#ddlCategory').val() || null,
             txt_PublisherId: $('#ddlPublisher').val() || null,
             txt_Stock: $('#txtStock').val() || 0,
@@ -135,7 +137,7 @@
             txt_Description: $.trim($('#txtDescription').val()),
             chk_Active: (_st !== 'inactive' && _st !== 'deleted'),
             chk_IsDeleted: (_st === 'deleted'),
-            txt_AuthorIds: ($('#ddlAuthors').val() || []).join(',')
+            txt_AuthorIds: authorPicker.value()
         };
         if (!bookId || !payload.txt_ISBN13 || !payload.txt_Title || payload.txt_Price === '') { showToast('Vui lòng nhập đầy đủ thông tin sách', 'error'); return; }
         $('#btnSave').prop('disabled', true).text('Đang lưu...');
@@ -162,3 +164,13 @@
 })();
 </script>
 }
+<script>
+function uploadBookCover(input) {
+    if(!input.files.length) return;
+    const data = new FormData();
+    data.append("cover", input.files[0]);
+    $.ajax({url:'@Url.Action("Upload","BookMgmt")',type:"POST",data:data,processData:false,contentType:false})
+      .done(function(r){ if(r.ErrCode===1) $('#txtCoverUrl').val(r.Data); else alert(r.ErrDesc); })
+      .fail(function(){alert("Không thể tải ảnh bìa.");});
+}
+</script>

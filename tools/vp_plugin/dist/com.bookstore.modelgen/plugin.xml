@@ -1,0 +1,2 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<plugin id="com.bookstore.modelgen" name="BookStore Model Generator" description="Builds the BookStore class model and diagrams from bookstore_model.spec" provider="BookStore" class="com.bookstore.modelgen.BookStoreModelPlugin"/>

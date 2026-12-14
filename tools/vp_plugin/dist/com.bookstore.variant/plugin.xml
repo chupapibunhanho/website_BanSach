@@ -1,0 +1,2 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<plugin id="com.bookstore.variant" name="Variant Test" description="Variant tests" provider="BookStore" class="com.bookstore.modelgen.VariantPlugin"/>

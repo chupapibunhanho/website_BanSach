@@ -28,6 +28,7 @@ namespace webstie_BanSach.Business
 
         public class CategoryDetailDto
         {
+            public int? ParentId { get; set; }
             public int CategoryId { get; set; }
             public string CategoryCode { get; set; }
             public string Name { get; set; }
@@ -159,6 +160,7 @@ namespace webstie_BanSach.Business
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
+                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -174,7 +176,7 @@ namespace webstie_BanSach.Business
             return result;
         }
 
-        public FunctResult<CategoryDetailDto> Create(string categoryCode, string name)
+        public FunctResult<CategoryDetailDto> Create(string categoryCode, string name, int? parentId)
         {
             var result = new FunctResult<CategoryDetailDto>();
             try
@@ -209,13 +211,28 @@ namespace webstie_BanSach.Business
                     };
 
                     db.Categories.InsertOnSubmit(category);
+                    var next = parentId;
+                    var seen = new System.Collections.Generic.HashSet<int>();
+                    while (next.HasValue)
+                    {
+                        if (next == category.CategoryId || !seen.Add(next.Value) ||
+                            !db.Categories.Any(c => c.CategoryId == next.Value && !c.IsDeleted))
+                        {
+                            result.ErrCode = (int)EnumErrCode.InvalidInput;
+                            result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
+                            return result;
+                        }
+                        next = db.ExecuteQuery<int?>("SELECT ParentId FROM Categories WHERE CategoryId={0}", next.Value).Single();
+                    }
                     db.SubmitChanges();
+                    db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
 
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Thêm danh mục thành công";
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
+                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -231,7 +248,7 @@ namespace webstie_BanSach.Business
             return result;
         }
 
-        public FunctResult<CategoryDetailDto> Update(int categoryId, string categoryCode, string name, bool isDeleted)
+        public FunctResult<CategoryDetailDto> Update(int categoryId, string categoryCode, string name, bool isDeleted, int? parentId)
         {
             var result = new FunctResult<CategoryDetailDto>();
             try
@@ -269,17 +286,38 @@ namespace webstie_BanSach.Business
 
                     category.CategoryCode = categoryCode;
                     category.Name = name;
+                    if (isDeleted && (db.Books.Any(x => x.CategoryId == categoryId) || db.ExecuteQuery<int>("SELECT COUNT(*) FROM dbo.Categories WHERE ParentId={0} AND IsDeleted=0",categoryId).Single() > 0))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     category.IsDeleted = isDeleted;
                     category.UpdatedAtUtc = DateTime.UtcNow;
                     category.DeletedAtUtc = isDeleted ? (DateTime?)DateTime.UtcNow : null;
 
+                    var next = parentId;
+                    var seen = new System.Collections.Generic.HashSet<int>();
+                    while (next.HasValue)
+                    {
+                        if (next == category.CategoryId || !seen.Add(next.Value) ||
+                            !db.Categories.Any(c => c.CategoryId == next.Value && !c.IsDeleted))
+                        {
+                            result.ErrCode = (int)EnumErrCode.InvalidInput;
+                            result.ErrDesc = "Danh mục cha không tồn tại hoặc tạo vòng lặp.";
+                            return result;
+                        }
+                        next = db.ExecuteQuery<int?>("SELECT ParentId FROM Categories WHERE CategoryId={0}", next.Value).Single();
+                    }
                     db.SubmitChanges();
+                    db.ExecuteCommand("UPDATE Categories SET ParentId=NULLIF({0},0) WHERE CategoryId={1}",parentId ?? 0, category.CategoryId);
 
                     result.ErrCode = (int)EnumErrCode.Success;
                     result.ErrDesc = "Cập nhật danh mục thành công";
                     result.Data = new CategoryDetailDto
                     {
                         CategoryId = category.CategoryId,
+                        ParentId = db.ExecuteQuery<int?>("SELECT ParentId FROM dbo.Categories WHERE CategoryId={0}", category.CategoryId).Single(),
                         CategoryCode = category.CategoryCode,
                         Name = category.Name,
                         IsDeleted = category.IsDeleted
@@ -319,6 +357,12 @@ namespace webstie_BanSach.Business
                         return result;
                     }
 
+                    if ((db.Books.Any(x => x.CategoryId == categoryId) || db.ExecuteQuery<int>("SELECT COUNT(*) FROM dbo.Categories WHERE ParentId={0} AND IsDeleted=0",categoryId).Single() > 0))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     category.IsDeleted = true;
                     category.UpdatedAtUtc = DateTime.UtcNow;
                     category.DeletedAtUtc = DateTime.UtcNow;

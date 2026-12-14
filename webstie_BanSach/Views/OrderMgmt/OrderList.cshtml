@@ -2,11 +2,16 @@
     ViewBag.Title = "Danh sách đơn hàng";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
-<div class="app-content-header"><div class="container-fluid"><div class="row">
-    <div class="col-sm-6"><h3 class="mb-0">Danh sách đơn hàng</h3></div>
-</div></div></div>
-<div class="app-content"><div class="container-fluid"><div class="card"><div class="card-body">
-    <div class="row g-2 mb-3">
+<div class="app-content-header">
+    <div class="container-fluid d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <h1 class="h3 mb-0">Danh sách đơn hàng</h1>
+    </div>
+</div>
+<div class="app-content">
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-body">
+                <div class="row g-2 mb-3">
         <div class="col-md-4"><input id="txtKeyword" type="text" class="form-control" placeholder="Tìm mã đơn, tên, email, SĐT..." /></div>
         <div class="col-md-2">
             <select id="ddlStatus" class="form-select">
@@ -45,7 +50,7 @@
         </tr></thead>
         <tbody id="tblBody"><tr><td colspan="8" class="text-center text-muted">Đang tải dữ liệu...</td></tr></tbody>
     </table></div>
-    <div class="d-flex justify-content-between align-items-center mt-3">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-3">
         <div id="pagingInfo" class="text-muted small"></div>
         <nav><ul class="pagination mb-0" id="pagination"></ul></nav>
     </div>
@@ -61,7 +66,7 @@
     var currentPage=1, sortBy='CreatedAtUtc', sortDir='desc';
     function esc(t){ return $('<div/>').text(t==null?'':t).html(); }
     function fmtMoney(v){ return Number(v||0).toLocaleString('vi-VN') + ' ₫'; }
-    function badgeStatus(s){ s=(s||'').toUpper(); if(s==='COMPLETED'||s==='DELIVERED') return '<span class="badge text-bg-success">'+esc(s)+'</span>'; if(s==='CANCELLED'||s==='FAILED') return '<span class="badge text-bg-danger">'+esc(s)+'</span>'; if(s==='SHIPPING'||s==='CONFIRMED'||s==='PAID') return '<span class="badge text-bg-primary">'+esc(s)+'</span>'; if(s==='PENDING'||s==='UNPAID'||s==='REFUNDED') return '<span class="badge text-bg-warning">'+esc(s)+'</span>'; return '<span class="badge text-bg-secondary">'+esc(s||'N/A')+'</span>'; }
+    function badgeStatus(s){ s = String(s == null ? '' : s).toUpperCase(); if(s==='COMPLETED'||s==='DELIVERED') return '<span class="badge text-bg-success">'+esc(s)+'</span>'; if(s==='CANCELLED'||s==='FAILED') return '<span class="badge text-bg-danger">'+esc(s)+'</span>'; if(s==='SHIPPING'||s==='CONFIRMED'||s==='PAID') return '<span class="badge text-bg-primary">'+esc(s)+'</span>'; if(s==='PENDING'||s==='UNPAID'||s==='REFUNDED') return '<span class="badge text-bg-warning">'+esc(s)+'</span>'; return '<span class="badge text-bg-secondary">'+esc(s||'N/A')+'</span>'; }
     function updateSortIndicators(){ $('th.sortable').removeClass('active').each(function(){ var col=$(this).data('sort'), ind=$(this).find('.sort-indicator'); if(col===sortBy){$(this).addClass('active'); ind.text(sortDir==='asc'?'▲':'▼');} else {ind.text('↕');} }); }
     function loadData(page){
         currentPage=page||1;

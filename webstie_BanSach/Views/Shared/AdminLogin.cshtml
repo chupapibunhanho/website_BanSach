@@ -1,0 +1,13 @@
+﻿@{ Layout = null; }
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đăng nhập quản trị | Bookstore</title><link href="~/Content/adminlte.css" rel="stylesheet"></head>
+<body class="bg-body-tertiary d-flex align-items-center justify-content-center min-vh-100 p-3">
+<form method="post" class="card p-4 shadow-sm w-100" style="max-width:420px">
+@Html.AntiForgeryToken()
+<strong class="text-primary mb-3">BOOKSTORE</strong>
+<h1 class="h4 mb-4">Đăng nhập quản trị</h1>
+@if(ViewBag.Error != null){<div class="alert alert-danger">@ViewBag.Error</div>}
+<label for="email">Email</label><input id="email" name="email" value="@ViewBag.Email" maxlength="255" autocomplete="username" type="email" class="form-control mb-3" required>
+<label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" class="form-control mb-4" required>
+<button class="btn btn-primary">Đăng nhập</button></form></body></html>

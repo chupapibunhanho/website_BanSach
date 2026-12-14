@@ -149,6 +149,12 @@ namespace webstie_BanSach.Business
                     bool dup = db.Authors.Any(x => x.AuthorId != authorId && !x.IsDeleted && x.AuthorName.ToLower() == authorName.ToLower());
                     if (dup) { result.ErrCode = (int)EnumErrCode.Existent; result.ErrDesc = "Tên tác giả đã tồn tại"; return result; }
                     a.AuthorName = authorName;
+                    if (isDeleted && (db.BookAuthors.Any(x => x.AuthorId == authorId)))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     a.IsDeleted = isDeleted;
                     a.UpdatedAtUtc = DateTime.UtcNow;
                     a.DeletedAtUtc = isDeleted ? (DateTime?)DateTime.UtcNow : null;
@@ -172,6 +178,12 @@ namespace webstie_BanSach.Business
                     var a = db.Authors.FirstOrDefault(x => x.AuthorId == authorId);
                     if (a == null) { result.ErrCode = (int)EnumErrCode.NotExist; result.ErrDesc = "Tác giả không tồn tại"; result.Data = false; return result; }
                     if (a.IsDeleted) { result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Tác giả đã được xóa trước đó"; result.Data = true; return result; }
+                    if ((db.BookAuthors.Any(x => x.AuthorId == authorId)))
+                    {
+                        result.ErrCode = (int)EnumErrCode.DataConflict;
+                        result.ErrDesc = "Không thể xóa vì còn dữ liệu liên kết.";
+                        return result;
+                    }
                     a.IsDeleted = true; a.UpdatedAtUtc = DateTime.UtcNow; a.DeletedAtUtc = DateTime.UtcNow;
                     db.SubmitChanges();
                     result.ErrCode = (int)EnumErrCode.Success; result.ErrDesc = "Xóa tác giả thành công"; result.Data = true;

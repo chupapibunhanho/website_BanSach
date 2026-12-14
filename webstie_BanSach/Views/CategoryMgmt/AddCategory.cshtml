@@ -22,6 +22,16 @@
                     <div class="mb-3">
                         <label for="txtCategoryCode" class="form-label">Mã danh mục <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="txtCategoryCode" maxlength="30" placeholder="VD: CAT001" />
+                <label for="parentId" class="form-label mt-3">Danh mục cha</label>
+                <select id="parentId" class="form-select"><option value="">Không có</option></select>
+                <script>
+                document.addEventListener('DOMContentLoaded',function(){
+                    $.get('@Url.Action("GetDropdownData","BookMgmt")',function(res){
+                        (res.Data.Categories || []).forEach(function(c){ $('#parentId').append(new Option(c.Name,c.Id)); });
+                        $('#parentId').val($('#parentId').data('selected') || '');
+                    });
+                });
+                </script>
                     </div>
                     <div class="mb-3">
                         <label for="txtCategoryName" class="form-label">Tên danh mục <span class="text-danger">*</span></label>
@@ -53,7 +63,7 @@
                 type: 'POST',
                 data: {
                     txt_CategoryCode: code,
-                    txt_Name: name
+                    parentId: $('#parentId').val(), txt_Name: name
                 },
                 success: function (res) {
                     console.log('[CategoryMgmt] Insert response:', res);

@@ -1,0 +1,643 @@
+@startuml BookStore_ClassDiagram
+' =====================================================================
+'  BOOKSTORE - CLASS DIAGRAM  (sinh tu BookStoreDb.sql - 18 bang)
+'  Bo cuc: Enums (goc tren) | Models (trung tam)
+'          Services & Controllers (2 cot song song ben phai)
+'          External Clients / Helpers (phia duoi)
+'  Import Visual Paradigm: Tools > Import > PlantUML...
+' =====================================================================
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam roundCorner 8
+
+title BookStore - Class Diagram (Enums / Models / Services / Controllers / Clients)
+
+' ======================= 1. ENUMS =======================
+package "1. Enums" #F1ECFB {
+
+  class UserRole <<enumeration>> {
+    ADMIN
+    CUSTOMER
+  }
+
+  class OrderStatus <<enumeration>> {
+    PENDING
+    CONFIRMED
+    PROCESSING
+    SHIPPING
+    COMPLETED
+    CANCELLED
+    RETURNED
+  }
+
+  class OrderPaymentStatus <<enumeration>> {
+    UNPAID
+    PENDING
+    PAID
+    FAILED
+    REFUNDED
+  }
+
+  class ShipmentStatus <<enumeration>> {
+    NOT_REQUIRED
+    PENDING
+    IN_TRANSIT
+    DELIVERED
+    FAILED
+  }
+
+  class PaymentStatus <<enumeration>> {
+    PENDING
+    PAID
+    FAILED
+    REFUNDED
+  }
+
+  class CouponType <<enumeration>> {
+    AMOUNT
+    PERCENT
+  }
+
+  class PaymentMethodCode <<enumeration>> {
+    COD
+    VNPAY
+    MOMO
+    BANK_TRANSFER
+  }
+}
+
+' ======================= 2. MODELS / ENTITIES =======================
+package "2. Models / Entities" #FFF9E6 {
+
+  class Role <<entity>> {
+    +RoleId : int {PK}
+    +RoleName : UserRole {UQ}
+  }
+
+  class User <<entity>> {
+    +UserId : long {PK}
+    +Email : string {UQ}
+    +Password : string?
+    +FullName : string
+    +RoleId : int {FK}
+    +IsActive : bool
+    +CreatedAtUtc : DateTime
+  }
+
+  class Address <<entity>> {
+    +AddressId : long {PK}
+    +UserId : long {FK}
+    +RecipientName : string
+    +PhoneNumber : string?
+    +AddressLine1 : string
+    +City : string
+    +PostalCode : string?
+    +IsDefault : bool
+    +IsDeleted : bool
+    +CreatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+
+  class Category <<entity>> {
+    +CategoryId : int {PK}
+    +CategoryCode : string {UQ}
+    +Name : string
+    +IsDeleted : bool
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+
+  class Publisher <<entity>> {
+    +PublisherId : int {PK}
+    +PublisherName : string {UQ}
+    +IsDeleted : bool
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+
+  class Author <<entity>> {
+    +AuthorId : int {PK}
+    +AuthorName : string
+    +IsDeleted : bool
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+
+  class Book <<entity>> {
+    +BookId : long {PK}
+    +ISBN13 : string {UQ}
+    +Title : string
+    +CategoryId : int? {FK}
+    +PublisherId : int? {FK}
+    +Price : decimal
+    +Stock : int
+    +CoverUrl : string?
+    +Description : string?
+    +Active : bool
+    +IsDeleted : bool
+    +CreatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+
+  class BookAuthor <<entity>> {
+    +BookId : long {PK, FK}
+    +AuthorId : int {PK, FK}
+  }
+
+  class ShoppingCart <<entity>> {
+    +CartId : long {PK}
+    +UserId : long {FK, UQ}
+    +CreatedAtUtc : DateTime
+  }
+
+  class CartItem <<entity>> {
+    +CartItemId : long {PK}
+    +CartId : long {FK}
+    +BookId : long {FK}
+    +Quantity : int
+  }
+
+  class Favorite <<entity>> {
+    +UserId : long {PK, FK}
+    +BookId : long {PK, FK}
+    +CreatedAtUtc : DateTime
+  }
+
+  class PaymentMethod <<entity>> {
+    +MethodId : int {PK}
+    +MethodCode : PaymentMethodCode {UQ}
+    +MethodName : string
+  }
+
+  class Order <<entity>> {
+    +OrderId : long {PK}
+    +OrderCode : string {UQ}
+    +UserId : long? {FK}
+    +BuyerName : string
+    +BuyerEmail : string
+    +BuyerPhone : string?
+    +ShipAddress : string
+    +StatusCode : OrderStatus
+    +PaymentStatusCode : OrderPaymentStatus
+    +PaymentMethodId : int? {FK}
+    +Subtotal : decimal
+    +DiscountTotal : decimal
+    +ShippingFee : decimal
+    +GrandTotal : decimal {computed}
+    +CarrierName : string?
+    +TrackingNumber : string? {UQ}
+    +ShipmentStatusCode : ShipmentStatus?
+    +ShippedAtUtc : DateTime?
+    +DeliveredAtUtc : DateTime?
+    +CreatedAtUtc : DateTime
+    +CompletedAtUtc : DateTime?
+  }
+
+  class OrderItem <<entity>> {
+    +OrderItemId : long {PK}
+    +OrderId : long {FK}
+    +BookId : long {FK}
+    +Quantity : int
+    +UnitPrice : decimal
+  }
+
+  class Payment <<entity>> {
+    +PaymentId : long {PK}
+    +OrderId : long {FK}
+    +PaymentMethodId : int? {FK}
+    +PaymentCode : string {UQ}
+    +Amount : decimal
+    +Currency : string
+    +StatusCode : PaymentStatus
+    +PaidAtUtc : DateTime?
+    +CreatedAtUtc : DateTime
+  }
+
+  class Coupon <<entity>> {
+    +CouponId : long {PK}
+    +Code : string {UQ}
+    +Type : CouponType
+    +Value : decimal
+    +IsActive : bool
+    +MaxUses : int?
+    +UsedCount : int
+    +RemainingCount : int? {computed}
+    +CreatedAtUtc : DateTime
+  }
+
+  class CouponRedemption <<entity>> {
+    +RedemptionId : long {PK}
+    +CouponId : long {FK}
+    +OrderId : long {FK, UQ}
+    +UserId : long {FK}
+    +AmountApplied : decimal
+    +RedeemedAtUtc : DateTime
+  }
+
+  class BookReview <<entity>> {
+    +ReviewId : long {PK}
+    +BookId : long {FK}
+    +UserId : long {FK}
+    +Rating : byte
+    +Title : string?
+    +Comment : string?
+    +IsDeleted : bool
+    +CreatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +DeletedAtUtc : DateTime?
+  }
+}
+
+' ======================= 3. SERVICES (BLL) =======================
+package "3. Services (Business Logic Layer)" #E8F3FC {
+
+  class AuthService <<service>> {
+    +register(email : string, password : string, fullName : string) : User
+    +login(email : string, password : string) : User
+    +logout() : void
+    +changePassword(userId : long, oldPwd : string, newPwd : string) : bool
+    +forgotPassword(email : string) : bool
+    +resetPassword(token : string, newPwd : string) : bool
+  }
+
+  class UserService <<service>> {
+    +getAll() : List<User>
+    +getById(id : long) : User
+    +create(user : User) : User
+    +update(user : User) : bool
+    +delete(id : long) : bool
+    +setActive(id : long, isActive : bool) : bool
+    +getAddresses(userId : long) : List<Address>
+    +addAddress(address : Address) : Address
+    +updateAddress(address : Address) : bool
+    +deleteAddress(id : long) : bool
+    +setDefaultAddress(userId : long, addressId : long) : bool
+  }
+
+  class CategoryService <<service>> {
+    +getAll() : List<Category>
+    +getById(id : int) : Category
+    +create(category : Category) : Category
+    +update(category : Category) : bool
+    +delete(id : int) : bool
+  }
+
+  class PublisherService <<service>> {
+    +getAll() : List<Publisher>
+    +getById(id : int) : Publisher
+    +create(publisher : Publisher) : Publisher
+    +update(publisher : Publisher) : bool
+    +delete(id : int) : bool
+  }
+
+  class AuthorService <<service>> {
+    +getAll() : List<Author>
+    +getById(id : int) : Author
+    +create(author : Author) : Author
+    +update(author : Author) : bool
+    +delete(id : int) : bool
+  }
+
+  class BookService <<service>> {
+    +getAll() : List<Book>
+    +getById(id : long) : Book
+    +create(book : Book) : Book
+    +update(book : Book) : bool
+    +delete(id : long) : bool
+    +search(keyword : string, categoryId : int?, publisherId : int?) : List<Book>
+    +setActive(id : long, active : bool) : bool
+    +updateStock(id : long, quantity : int) : bool
+    +getAuthors(bookId : long) : List<Author>
+    +addAuthor(bookId : long, authorId : int) : bool
+    +removeAuthor(bookId : long, authorId : int) : bool
+    +uploadCover(bookId : long, file : Stream) : string
+  }
+
+  class CartService <<service>> {
+    +getCart(userId : long) : ShoppingCart
+    +addItem(userId : long, bookId : long, quantity : int) : CartItem
+    +updateQuantity(cartItemId : long, quantity : int) : bool
+    +removeItem(cartItemId : long) : bool
+    +clearCart(userId : long) : bool
+  }
+
+  class FavoriteService <<service>> {
+    +getByUser(userId : long) : List<Favorite>
+    +add(userId : long, bookId : long) : bool
+    +remove(userId : long, bookId : long) : bool
+    +isFavorite(userId : long, bookId : long) : bool
+  }
+
+  class OrderService <<service>> {
+    +getAll() : List<Order>
+    +getById(id : long) : Order
+    +getByUser(userId : long) : List<Order>
+    +checkout(userId : long?, addressId : long?, methodId : int?, couponCode : string) : Order
+    +updateStatus(id : long, status : OrderStatus) : bool
+    +cancel(id : long, reason : string) : bool
+    +updateShipment(id : long, carrier : string, tracking : string, status : ShipmentStatus) : bool
+    +delete(id : long) : bool
+  }
+
+  class PaymentService <<service>> {
+    +getMethods() : List<PaymentMethod>
+    +getById(id : long) : Payment
+    +getByOrder(orderId : long) : List<Payment>
+    +create(orderId : long, methodId : int?) : Payment
+    +processPayment(paymentId : long) : string
+    +handleCallback(payload : string) : bool
+    +refund(paymentId : long) : bool
+    +updateStatus(id : long, status : PaymentStatus) : bool
+  }
+
+  class CouponService <<service>> {
+    +getAll() : List<Coupon>
+    +getById(id : long) : Coupon
+    +create(coupon : Coupon) : Coupon
+    +update(coupon : Coupon) : bool
+    +delete(id : long) : bool
+    +validate(code : string, userId : long, subtotal : decimal) : Coupon
+    +apply(code : string, orderId : long, userId : long) : CouponRedemption
+    +getRedemptions(couponId : long) : List<CouponRedemption>
+  }
+
+  class ReviewService <<service>> {
+    +getByBook(bookId : long) : List<BookReview>
+    +getById(id : long) : BookReview
+    +create(review : BookReview) : BookReview
+    +update(review : BookReview) : bool
+    +delete(id : long) : bool
+    +getAverageRating(bookId : long) : double
+  }
+}
+
+' ======================= 4. CONTROLLERS (Presentation) =======================
+package "4. Controllers (Presentation Layer)" #E9F7EC {
+
+  class AuthController <<controller>> {
+    +Register() : IActionResult
+    +Login() : IActionResult
+    +Logout() : IActionResult
+    +ChangePassword() : IActionResult
+    +ForgotPassword() : IActionResult
+    +ResetPassword() : IActionResult
+  }
+
+  class UserController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+    +SetActive() : IActionResult
+    +GetAddresses() : IActionResult
+    +AddAddress() : IActionResult
+    +UpdateAddress() : IActionResult
+    +DeleteAddress() : IActionResult
+    +SetDefaultAddress() : IActionResult
+  }
+
+  class CategoryController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+  }
+
+  class PublisherController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+  }
+
+  class AuthorController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+  }
+
+  class BookController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+    +Search() : IActionResult
+    +SetActive() : IActionResult
+    +UpdateStock() : IActionResult
+    +GetAuthors() : IActionResult
+    +AddAuthor() : IActionResult
+    +RemoveAuthor() : IActionResult
+    +UploadCover() : IActionResult
+  }
+
+  class CartController <<controller>> {
+    +GetCart() : IActionResult
+    +AddItem() : IActionResult
+    +UpdateQuantity() : IActionResult
+    +RemoveItem() : IActionResult
+    +ClearCart() : IActionResult
+  }
+
+  class FavoriteController <<controller>> {
+    +GetByUser() : IActionResult
+    +Add() : IActionResult
+    +Remove() : IActionResult
+    +IsFavorite() : IActionResult
+  }
+
+  class OrderController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +GetByUser() : IActionResult
+    +Checkout() : IActionResult
+    +UpdateStatus() : IActionResult
+    +Cancel() : IActionResult
+    +UpdateShipment() : IActionResult
+    +Delete() : IActionResult
+  }
+
+  class PaymentController <<controller>> {
+    +GetMethods() : IActionResult
+    +GetById() : IActionResult
+    +GetByOrder() : IActionResult
+    +Create() : IActionResult
+    +ProcessPayment() : IActionResult
+    +Callback() : IActionResult
+    +Refund() : IActionResult
+    +UpdateStatus() : IActionResult
+  }
+
+  class CouponController <<controller>> {
+    +GetAll() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+    +Validate() : IActionResult
+    +Apply() : IActionResult
+    +GetRedemptions() : IActionResult
+  }
+
+  class ReviewController <<controller>> {
+    +GetByBook() : IActionResult
+    +GetById() : IActionResult
+    +Create() : IActionResult
+    +Update() : IActionResult
+    +Delete() : IActionResult
+    +GetAverageRating() : IActionResult
+  }
+}
+
+' ======================= 5. EXTERNAL CLIENTS / HELPERS =======================
+package "5. External Clients & Helpers" #FDECEC {
+
+  class VnPayClient <<client>> {
+    +createPaymentUrl(orderId : long, amount : decimal) : string
+    +verifyReturn(query : string) : bool
+    +queryTransaction(txnRef : string) : string
+    +refund(txnRef : string, amount : decimal) : bool
+  }
+
+  class MoMoClient <<client>> {
+    +createPayment(orderId : long, amount : decimal) : string
+    +verifyCallback(payload : string) : bool
+    +queryTransaction(orderId : string) : string
+    +refund(orderId : string, amount : decimal) : bool
+  }
+
+  class EmailClient <<helper>> {
+    +sendOrderConfirmation(order : Order) : void
+    +sendPaymentReceipt(payment : Payment) : void
+    +sendPasswordReset(email : string, token : string) : void
+    +sendShippingUpdate(order : Order) : void
+  }
+
+  class FileStorageClient <<helper>> {
+    +uploadImage(file : Stream) : string
+    +deleteImage(url : string) : bool
+    +getImageUrl(key : string) : string
+  }
+}
+
+' ======================= QUAN HE GIUA CAC MODEL (PK - FK) =======================
+' Composition (*--) = FK ON DELETE CASCADE | Association (--) = FK thuong / SET NULL
+
+Role "1" -down- "0..*" User : has
+User "1" *-down- "0..*" Address : owns
+User "1" *-down- "0..1" ShoppingCart : owns
+ShoppingCart "1" *-down- "0..*" CartItem : contains
+Book "1" -down- "0..*" CartItem
+
+User "1" *-down- "0..*" Favorite
+Book "1" -down- "0..*" Favorite
+
+Category "0..1" -down- "0..*" Book
+Publisher "0..1" -down- "0..*" Book
+Book "1" *-down- "0..*" BookAuthor
+Author "1" -down- "0..*" BookAuthor
+
+User "0..1" -down- "0..*" Order : places
+PaymentMethod "0..1" -down- "0..*" Order
+Order "1" *-down- "1..*" OrderItem : contains
+Book "1" -down- "0..*" OrderItem
+
+Order "1" *-down- "0..*" Payment : has
+PaymentMethod "0..1" -down- "0..*" Payment
+
+Coupon "1" *-down- "0..*" CouponRedemption : redeemed
+Order "1" *-down- "0..1" CouponRedemption
+User "1" -down- "0..*" CouponRedemption
+
+Book "1" *-down- "0..*" BookReview : has
+User "1" -down- "0..*" BookReview
+
+' ======================= SERVICE ..> MODEL (Dependency) =======================
+AuthService .left.> User
+AuthService .left.> Role
+UserService .left.> User
+UserService .left.> Address
+CategoryService .left.> Category
+PublisherService .left.> Publisher
+AuthorService .left.> Author
+BookService .left.> Book
+BookService .left.> BookAuthor
+BookService .left.> Category
+BookService .left.> Publisher
+CartService .left.> ShoppingCart
+CartService .left.> CartItem
+CartService .left.> Book
+FavoriteService .left.> Favorite
+FavoriteService .left.> Book
+OrderService .left.> Order
+OrderService .left.> OrderItem
+OrderService .left.> User
+PaymentService .left.> Payment
+PaymentService .left.> Order
+PaymentService .left.> PaymentMethod
+CouponService .left.> Coupon
+CouponService .left.> CouponRedemption
+CouponService .left.> Order
+ReviewService .left.> BookReview
+ReviewService .left.> Book
+
+' ======================= CONTROLLER ..> SERVICE (Dependency 1-1) =======================
+AuthController .left.> AuthService
+UserController .left.> UserService
+CategoryController .left.> CategoryService
+PublisherController .left.> PublisherService
+AuthorController .left.> AuthorService
+BookController .left.> BookService
+CartController .left.> CartService
+FavoriteController .left.> FavoriteService
+OrderController .left.> OrderService
+PaymentController .left.> PaymentService
+CouponController .left.> CouponService
+ReviewController .left.> ReviewService
+
+' ======================= SERVICE ..> EXTERNAL CLIENT =======================
+AuthService .down.> EmailClient
+OrderService .down.> EmailClient
+PaymentService .down.> EmailClient
+PaymentService .down.> VnPayClient
+PaymentService .down.> MoMoClient
+BookService .down.> FileStorageClient
+
+' ======================= GHI CHU NGHIEP VU =======================
+note bottom of Order
+  GrandTotal = Subtotal - DiscountTotal + ShippingFee (PERSISTED)
+  CompletedAtUtc chi khac NULL khi StatusCode = COMPLETED
+  ShippedAtUtc / DeliveredAtUtc rang buoc theo ShipmentStatusCode
+end note
+
+note bottom of CouponRedemption
+  UQ(CouponId, UserId): moi user chi dung 1 coupon 1 lan
+  UQ(OrderId): moi order chi ap dung 1 coupon
+end note
+
+note bottom of BookReview
+  Rating trong khoang 1..5
+  Moi user chi co 1 review con hieu luc (IsDeleted = 0) tren 1 sach
+end note
+
+note as Legend
+  QUY UOC:
+  *--  Composition : FK ON DELETE CASCADE (quan he cha - con)
+  --   Association : FK thuong / ON DELETE SET NULL
+  ..>  Dependency  : Controller -> Service -> Model / Client
+  {PK} khoa chinh | {FK} khoa ngoai | {UQ} duy nhat | {computed} cot tinh toan
+  Cac cot trang thai / vai tro / phan loai duoc anh xa sang kieu Enum tuong ung
+  INT -> int | BIGINT -> long | BIT -> bool | DECIMAL -> decimal
+  NVARCHAR/VARCHAR/CHAR -> string | DATETIME2 -> DateTime | TINYINT -> byte
+end note
+
+@enduml

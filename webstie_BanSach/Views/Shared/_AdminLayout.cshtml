@@ -58,9 +58,26 @@
                 <!--begin::End Navbar Links-->
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a href="~/AccountManagement/LogOut" class="nav-link">
-                            <i class="bi bi-box-arrow-right me-1"></i> Logout
-                        </a>
+                        <form method="post" action="@Url.Action("LogOut","AccountManagement")" id="adminLogout" onsubmit="return confirm('Bạn muốn đăng xuất?')">
+                            @Html.AntiForgeryToken()
+                            <div class="d-flex align-items-center border rounded-pill bg-body-tertiary p-1 gap-2">
+                                <span class="d-flex align-items-center gap-2 ps-1 pe-1">
+                                    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" class="text-primary">
+                                        <circle cx="14" cy="14" r="14" fill="currentColor" opacity=".13"/>
+                                        <circle cx="14" cy="10" r="4" fill="currentColor"/>
+                                        <path d="M6.5 22a7.5 7 0 0 1 15 0Z" fill="currentColor"/>
+                                    </svg>
+                                    <span class="fw-semibold text-truncate" style="max-width:min(30vw, 14rem)" title="@Session["AdminName"]">@Session["AdminName"]</span>
+                                </span>
+                                <span class="vr my-1"></span>
+                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 rounded-pill d-flex align-items-center gap-2 px-2" aria-label="Đăng xuất" title="Đăng xuất">
+                                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
+                                    </svg>
+                                    <span class="d-none d-sm-inline">Đăng xuất</span>
+                                </button>
+                            </div>
+                        </form>
                     </li>
                 </ul>
                 <!--end::End Navbar Links-->
@@ -259,9 +276,9 @@
                                     </a>
                                 </li>
                                 <li class="nav-item">
-                                    <a href="~/CustomerMgmt/AddCustomer" class="nav-link">
+                                    <a href="~/CustomerMgmt/CustomerDetail" class="nav-link">
                                         <i class="nav-icon bi bi-circle"></i>
-                                        <p>Thêm khách hàng</p>
+                                        <p>Xem chi tiết khách hàng</p>
                                     </a>
                                 </li>
                                 <li class="nav-item">
@@ -449,6 +466,15 @@
     </script>
 
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $.ajaxPrefilter(function(options) {
+            if(options.crossDomain || options.type.toUpperCase() !== "POST") return;
+            var t = $("#adminLogout input").val();
+            if(options.data instanceof FormData) options.data.set("__RequestVerificationToken",t);
+            else options.data = (options.data ? options.data + "&" : "") + "__RequestVerificationToken=" + encodeURIComponent(t);
+        });
+        $(document).ajaxError(function(_,xhr){ if(xhr.status===403) location.replace('@Url.Action("Login","AccountManagement",new { expired = true })'); });
+    </script>
     @RenderSection("scripts", required: false)
     <!--end::Script-->
 </body>

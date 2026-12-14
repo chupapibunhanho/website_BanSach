@@ -39,16 +39,16 @@ namespace webstie_BanSach.Controllers
         }
 
         [HttpPost]
-        public JsonResult Insert(string txt_CategoryCode, string txt_Name)
+        public JsonResult Insert(string txt_CategoryCode, string txt_Name, int? parentId)
         {
-            var result = _categoryBusiness.Create(txt_CategoryCode, txt_Name);
+            var result = _categoryBusiness.Create(txt_CategoryCode, txt_Name, parentId);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]
-        public JsonResult Update(int txt_CategoryId, string txt_CategoryCode, string txt_Name, bool chk_IsDeleted = false)
+        public JsonResult Update(int txt_CategoryId, string txt_CategoryCode, string txt_Name, bool chk_IsDeleted = false, int? parentId = null)
         {
-            var result = _categoryBusiness.Update(txt_CategoryId, txt_CategoryCode, txt_Name, chk_IsDeleted);
+            var result = _categoryBusiness.Update(txt_CategoryId, txt_CategoryCode, txt_Name, chk_IsDeleted, parentId);
             return Json(result, JsonRequestBehavior.AllowGet);
         }
 

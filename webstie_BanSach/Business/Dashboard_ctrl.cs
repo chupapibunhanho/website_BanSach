@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
@@ -95,21 +95,19 @@ namespace webstie_BanSach.Business
                     if (toUtcExclusive.HasValue)
                         ordersInRange = ordersInRange.Where(o => o.CreatedAtUtc < toUtcExclusive.Value);
 
-                    var customerKeys = ordersInRange
-                        .Select(o => new { o.UserId, o.BuyerEmail })
-                        .ToList();
-
-                    var kpi = new KpiDto
-                    {
-                        ProductCount = db.Books.Count(b => !b.IsDeleted),
-                        Revenue = ordersInRange.Select(o => (decimal?)o.GrandTotal).Sum() ?? 0m,
-                        OrderCount = ordersInRange.Count(),
-                        CustomerCount = customerKeys
-                            .Select(x => x.UserId.HasValue ? "U:" + x.UserId.Value : "E:" + (x.BuyerEmail ?? "").Trim().ToLower())
-                            .Where(x => x != "E:")
-                            .Distinct()
-                            .Count()
-                    };
+                    var completed = ordersInRange.Where(o => o.StatusCode == "COMPLETED");
+                    const string kpiSql = @"
+                        SELECT (SELECT COUNT(*) FROM Books WHERE IsDeleted=0) AS ProductCount,
+                               COALESCE(SUM(CASE WHEN StatusCode='COMPLETED' THEN GrandTotal END),0) AS Revenue,
+                               COUNT(*) AS OrderCount,
+                               COUNT(DISTINCT UserId) +
+                               COUNT(DISTINCT CASE WHEN UserId IS NULL
+                                   THEN NULLIF(LOWER(LTRIM(RTRIM(BuyerEmail))), '') END) AS CustomerCount
+                        FROM Orders
+                        WHERE CreatedAtUtc >= {0}";
+                    var kpi = toUtcExclusive.HasValue
+                        ? db.ExecuteQuery<KpiDto>(kpiSql + " AND CreatedAtUtc < {1}", fromUtc, toUtcExclusive.Value).Single()
+                        : db.ExecuteQuery<KpiDto>(kpiSql, fromUtc).Single();
 
                     var recentRaw = ordersInRange
                         .OrderByDescending(o => o.CreatedAtUtc)
@@ -136,7 +134,7 @@ namespace webstie_BanSach.Business
                     }).ToList();
 
                     var catStats = (from oi in db.OrderItems
-                                    join o in db.Orders on oi.OrderId equals o.OrderId
+                                    join o in completed on oi.OrderId equals o.OrderId
                                     join b in db.Books on oi.BookId equals b.BookId
                                     join c in db.Categories on b.CategoryId equals c.CategoryId
                                     where !b.IsDeleted && !c.IsDeleted
@@ -155,7 +153,7 @@ namespace webstie_BanSach.Business
                     }).ToList();
 
                     var topBookStats = (from oi in db.OrderItems
-                                        join o in db.Orders on oi.OrderId equals o.OrderId
+                                        join o in completed on oi.OrderId equals o.OrderId
                                         join b in db.Books on oi.BookId equals b.BookId
                                         where !b.IsDeleted
                                         group oi by new { b.BookId, b.Title, b.CoverUrl, b.Price } into g
@@ -191,8 +189,10 @@ namespace webstie_BanSach.Business
                         Percent = maxSold > 0 ? (int)Math.Round(x.Sold * 100.0 / maxSold) : 0
                     }).ToList();
 
+                    int threshold;
+                    if (!int.TryParse(System.Configuration.ConfigurationManager.AppSettings["LowStockThreshold"], out threshold) || threshold < 1) threshold = 15;
                     var lowStockRaw = db.Books
-                        .Where(b => !b.IsDeleted && b.Active && b.Stock < 15)
+                        .Where(b => !b.IsDeleted && b.Active && b.Stock < threshold)
                         .OrderBy(b => b.Stock)
                         .ThenBy(b => b.Title)
                         .Select(b => new { b.BookId, b.Title, b.Stock })
@@ -203,7 +203,7 @@ namespace webstie_BanSach.Business
                         Id = b.BookId,
                         Name = b.Title,
                         Stock = b.Stock,
-                        Level = b.Stock <= 3 ? "danger" : (b.Stock < 15 ? "warning" : "info")
+                        Level = b.Stock <= 3 ? "danger" : (b.Stock < threshold ? "warning" : "info")
                     }).ToList();
 
                     result.ErrCode = 1;

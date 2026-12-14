@@ -80,6 +80,20 @@ namespace webstie_BanSach.Business
             return dt.HasValue ? dt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "";
         }
 
+        private class OrderQueryRow
+        {
+            public long OrderId { get; set; }
+            public string OrderCode { get; set; }
+            public string BuyerName { get; set; }
+            public string BuyerEmail { get; set; }
+            public string BuyerPhone { get; set; }
+            public DateTime CreatedAtUtc { get; set; }
+            public decimal? GrandTotal { get; set; }
+            public string StatusCode { get; set; }
+            public string PaymentStatusCode { get; set; }
+            public string PaymentMethodName { get; set; }
+        }
+
         public FunctResult<OrderPagedResult> GetPagedList(string keyword, string status, string paymentStatus, int page, string sortBy = "CreatedAtUtc", string sortDir = "desc")
         {
             var result = new FunctResult<OrderPagedResult>();
@@ -90,28 +104,40 @@ namespace webstie_BanSach.Business
                     var query = from o in db.Orders
                                 join pm in db.PaymentMethods on o.PaymentMethodId equals pm.MethodId into pmj
                                 from pm in pmj.DefaultIfEmpty()
-                                select new { O = o, PaymentMethodName = pm != null ? pm.MethodName : "" };
+                                select new OrderQueryRow
+                                {
+                                    OrderId = o.OrderId,
+                                    OrderCode = o.OrderCode,
+                                    BuyerName = o.BuyerName,
+                                    BuyerEmail = o.BuyerEmail,
+                                    BuyerPhone = o.BuyerPhone,
+                                    CreatedAtUtc = o.CreatedAtUtc,
+                                    GrandTotal = o.GrandTotal,
+                                    StatusCode = o.StatusCode,
+                                    PaymentStatusCode = o.PaymentStatusCode,
+                                    PaymentMethodName = pm != null ? pm.MethodName : ""
+                                };
 
                     if (!string.IsNullOrWhiteSpace(keyword))
                     {
                         string kw = keyword.Trim().ToLower();
                         query = query.Where(x =>
-                            (x.O.OrderCode ?? "").ToLower().Contains(kw) ||
-                            (x.O.BuyerName ?? "").ToLower().Contains(kw) ||
-                            (x.O.BuyerEmail ?? "").ToLower().Contains(kw) ||
-                            (x.O.BuyerPhone ?? "").ToLower().Contains(kw));
+                            (x.OrderCode ?? "").ToLower().Contains(kw) ||
+                            (x.BuyerName ?? "").ToLower().Contains(kw) ||
+                            (x.BuyerEmail ?? "").ToLower().Contains(kw) ||
+                            (x.BuyerPhone ?? "").ToLower().Contains(kw));
                     }
 
-                    if (!string.IsNullOrWhiteSpace(status) && status.Trim().ToLower() != "all")
+                    if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status.Trim(), "all", StringComparison.OrdinalIgnoreCase))
                     {
                         string st = status.Trim().ToUpper();
-                        query = query.Where(x => x.O.StatusCode == st);
+                        query = query.Where(x => x.StatusCode == st);
                     }
 
-                    if (!string.IsNullOrWhiteSpace(paymentStatus) && paymentStatus.Trim().ToLower() != "all")
+                    if (!string.IsNullOrWhiteSpace(paymentStatus) && !string.Equals(paymentStatus.Trim(), "all", StringComparison.OrdinalIgnoreCase))
                     {
                         string pst = paymentStatus.Trim().ToUpper();
-                        query = query.Where(x => x.O.PaymentStatusCode == pst);
+                        query = query.Where(x => x.PaymentStatusCode == pst);
                     }
 
                     int totalRecords = query.Count();
@@ -122,41 +148,29 @@ namespace webstie_BanSach.Business
 
                     bool asc = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
                     var s = (sortBy ?? "").Trim().ToLower();
-                    var q2 = query.Select(x => new TempOrderRow
-                    {
-                        OrderId = x.O.OrderId,
-                        OrderCode = x.O.OrderCode,
-                        BuyerName = x.O.BuyerName,
-                        BuyerEmail = x.O.BuyerEmail,
-                        CreatedAtUtc = x.O.CreatedAtUtc,
-                        GrandTotal = x.O.GrandTotal,
-                        StatusCode = x.O.StatusCode,
-                        PaymentStatusCode = x.O.PaymentStatusCode,
-                        PaymentMethodName = x.PaymentMethodName
-                    });
-                    IOrderedQueryable<TempOrderRow> q3;
+                    IOrderedQueryable<OrderQueryRow> ordered;
                     switch (s)
                     {
-                        case "orderid": q3 = asc ? q2.OrderBy(x => x.OrderId) : q2.OrderByDescending(x => x.OrderId); break;
-                        case "ordercode": q3 = asc ? q2.OrderBy(x => x.OrderCode).ThenByDescending(x => x.OrderId) : q2.OrderByDescending(x => x.OrderCode).ThenByDescending(x => x.OrderId); break;
-                        case "buyername": q3 = asc ? q2.OrderBy(x => x.BuyerName).ThenByDescending(x => x.OrderId) : q2.OrderByDescending(x => x.BuyerName).ThenByDescending(x => x.OrderId); break;
-                        case "grandtotal": q3 = asc ? q2.OrderBy(x => x.GrandTotal).ThenByDescending(x => x.OrderId) : q2.OrderByDescending(x => x.GrandTotal).ThenByDescending(x => x.OrderId); break;
-                        case "statuscode": q3 = asc ? q2.OrderBy(x => x.StatusCode).ThenByDescending(x => x.OrderId) : q2.OrderByDescending(x => x.StatusCode).ThenByDescending(x => x.OrderId); break;
-                        case "paymentstatuscode": q3 = asc ? q2.OrderBy(x => x.PaymentStatusCode).ThenByDescending(x => x.OrderId) : q2.OrderByDescending(x => x.PaymentStatusCode).ThenByDescending(x => x.OrderId); break;
-                        default: q3 = asc ? q2.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.OrderId) : q2.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.OrderId); break;
+                        case "orderid": ordered = asc ? query.OrderBy(x => x.OrderId) : query.OrderByDescending(x => x.OrderId); break;
+                        case "ordercode": ordered = asc ? query.OrderBy(x => x.OrderCode).ThenByDescending(x => x.OrderId) : query.OrderByDescending(x => x.OrderCode).ThenByDescending(x => x.OrderId); break;
+                        case "buyername": ordered = asc ? query.OrderBy(x => x.BuyerName).ThenByDescending(x => x.OrderId) : query.OrderByDescending(x => x.BuyerName).ThenByDescending(x => x.OrderId); break;
+                        case "grandtotal": ordered = asc ? query.OrderBy(x => x.GrandTotal).ThenByDescending(x => x.OrderId) : query.OrderByDescending(x => x.GrandTotal).ThenByDescending(x => x.OrderId); break;
+                        case "statuscode": ordered = asc ? query.OrderBy(x => x.StatusCode).ThenByDescending(x => x.OrderId) : query.OrderByDescending(x => x.StatusCode).ThenByDescending(x => x.OrderId); break;
+                        case "paymentstatuscode": ordered = asc ? query.OrderBy(x => x.PaymentStatusCode).ThenByDescending(x => x.OrderId) : query.OrderByDescending(x => x.PaymentStatusCode).ThenByDescending(x => x.OrderId); break;
+                        default: ordered = asc ? query.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.OrderId) : query.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.OrderId); break;
                     }
 
-                    var raw = q3.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+                    var raw = ordered.Skip((page - 1) * PageSize).Take(PageSize).ToList();
                     var items = raw.Select(x => new OrderListItemDto
                     {
                         OrderId = x.OrderId,
-                        OrderCode = x.OrderCode,
-                        BuyerName = x.BuyerName,
-                        BuyerEmail = x.BuyerEmail,
+                        OrderCode = x.OrderCode ?? "",
+                        BuyerName = x.BuyerName ?? "",
+                        BuyerEmail = x.BuyerEmail ?? "",
                         CreatedAtUtc = x.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
                         GrandTotal = x.GrandTotal ?? 0m,
-                        StatusCode = x.StatusCode,
-                        PaymentStatusCode = x.PaymentStatusCode,
+                        StatusCode = x.StatusCode ?? "",
+                        PaymentStatusCode = x.PaymentStatusCode ?? "",
                         PaymentMethodName = x.PaymentMethodName ?? ""
                     }).ToList();
 
@@ -172,19 +186,6 @@ namespace webstie_BanSach.Business
                 result.Data = new OrderPagedResult { Items = new List<OrderListItemDto>(), CurrentPage = 1, TotalPages = 1, TotalRecords = 0 };
             }
             return result;
-        }
-
-        private class TempOrderRow
-        {
-            public long OrderId { get; set; }
-            public string OrderCode { get; set; }
-            public string BuyerName { get; set; }
-            public string BuyerEmail { get; set; }
-            public DateTime CreatedAtUtc { get; set; }
-            public decimal? GrandTotal { get; set; }
-            public string StatusCode { get; set; }
-            public string PaymentStatusCode { get; set; }
-            public string PaymentMethodName { get; set; }
         }
 
         public FunctResult<OrderDetailDto> GetInfo(long orderId)
@@ -345,13 +346,28 @@ namespace webstie_BanSach.Business
 
                     var now = DateTime.UtcNow;
                     if (statusCode == "SHIPPING" && !order.ShippedAtUtc.HasValue) order.ShippedAtUtc = now;
+
                     if (statusCode == "COMPLETED")
                     {
+                        if (!order.ShippedAtUtc.HasValue) order.ShippedAtUtc = now;
                         if (!order.DeliveredAtUtc.HasValue) order.DeliveredAtUtc = now;
                         if (!order.CompletedAtUtc.HasValue) order.CompletedAtUtc = now;
                     }
-                    if (statusCode == "CANCELLED" && !order.CompletedAtUtc.HasValue) order.CompletedAtUtc = now;
-                    // Keep dates if status moved back; admin can see history in raw fields.
+                    else if (statusCode == "CANCELLED")
+                    {
+                        if (!order.CompletedAtUtc.HasValue) order.CompletedAtUtc = now;
+                    }
+                    else
+                    {
+                        // Avoid violating DB CHECK constraints (e.g. CK_Orders_CompletedAt) when order is not completed/cancelled.
+                        order.CompletedAtUtc = null;
+                        if (statusCode == "PENDING" || statusCode == "CONFIRMED")
+                        {
+                            order.ShippedAtUtc = null;
+                            order.DeliveredAtUtc = null;
+                            order.ShipmentStatusCode = string.IsNullOrWhiteSpace(shipmentStatusCode) ? null : shipmentStatusCode;
+                        }
+                    }
 
                     db.SubmitChanges();
                     result.ErrCode = (int)EnumErrCode.Success;
