@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Web;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Infrastructure
 {
     public sealed class OrderEmailLine
     {

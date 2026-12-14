@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     public sealed class VoucherException : InvalidOperationException { public VoucherException(string message) : base(message) { } }
     public sealed class VoucherSelection { public long UserId; public string Code; }

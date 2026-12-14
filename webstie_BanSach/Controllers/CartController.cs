@@ -5,8 +5,8 @@ using System.Transactions;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
 using webstie_BanSach.Security.Rbac;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers
 {
@@ -29,8 +29,8 @@ namespace webstie_BanSach.Controllers
             if (!ModelState.IsValid) return Error("Dữ liệu không hợp lệ.");
             try {
                 service.Add(CurrentId, bookId, quantity);
-                var lines = service.Get(CurrentId);
-                return Json(new { success = true, count = lines.Sum(x => (long)x.Quantity), line = lines.First(x => x.BookId == bookId), added = quantity });
+                var cart = service.Snapshot(CurrentId);
+                return Json(new { success = true, count = cart.Count, line = cart.Lines.First(x => x.BookId == bookId), added = quantity });
             } catch (InvalidOperationException e) { return Error(e.Message); }
         }
         [RequirePermission(Permissions.Cart)]
@@ -53,14 +53,14 @@ namespace webstie_BanSach.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult ValidateSelection(long[] ids)
         {
-            if (!ModelState.IsValid || ids == null || ids.Length == 0 || ids.Length > 1000 || ids.Any(x => x <= 0))
-                return Error("Danh sách sản phẩm không hợp lệ.");
-            ids = ids.Distinct().ToArray();
-            var lines = service.Get(CurrentId).Where(x => ids.Contains(x.Id)).ToList();
-            if (lines.Count != ids.Length) throw new OwnedResourceNotFoundException();
-            if (lines.Any(x => !x.Available || x.Quantity <= 0 || x.Quantity > x.Stock))
-                return Error("Một số sản phẩm không còn hợp lệ. Vui lòng kiểm tra lại giỏ hàng.");
-            return Json(new { success = true, lines, subtotal = lines.Sum(x => x.Price * x.Quantity), message = "Chức năng thanh toán chưa khả dụng." });
+            if (!ModelState.IsValid) return Error("Danh sách sản phẩm không hợp lệ.");
+            try
+            {
+                var selected = service.ValidateSelection(CurrentId, ids);
+                return Json(new { success = true, lines = selected.Lines, subtotal = selected.Subtotal,
+                    message = "Chức năng thanh toán chưa khả dụng." });
+            }
+            catch (ArgumentException ex) { return Error(ex.Message); }
         }
         [RequirePermission(Permissions.Cart, Permissions.VoucherRead, Permissions.VoucherUse)]
         [HttpPost, ValidateAntiForgeryToken]
@@ -68,26 +68,28 @@ namespace webstie_BanSach.Controllers
             if(!ModelState.IsValid) return Error("Dữ liệu không hợp lệ.");
             var selection=Session["cart-voucher"] as VoucherSelection;
             if(selection!=null && selection.UserId!=CurrentId) { Session.Remove("cart-voucher"); selection=null; }
-            if(operation=="preview" && selection!=null && !string.Equals(selection.Code,code,StringComparison.OrdinalIgnoreCase)) return Error("Mã giảm giá đã thay đổi. Vui lòng tải lại giỏ hàng.");
-            if(operation=="remove") { Session.Remove("cart-voucher"); return Json(new {success=true,code="",discount=0m}); }
-            if(operation!="apply" && operation!="preview" && operation!="choices") return Error("Yêu cầu không hợp lệ.");
-            if(operation=="apply" && string.IsNullOrWhiteSpace(code)) return Error("Vui lòng nhập mã giảm giá.");
-            if(operation=="preview" && selection==null && !string.IsNullOrEmpty(code)) return Error("Mã giảm giá không còn được chọn. Vui lòng áp dụng lại.");
-            if(ids==null || ids.Length==0) return Error("Vui lòng chọn ít nhất một sản phẩm để áp dụng mã giảm giá.");
-            try {
-                var quote=new CheckoutQuoteService().Cart(CurrentId,ids);
-                var vouchers=new VoucherService();
-                if(operation=="choices") return Json(new {success=true,subtotal=quote.Subtotal,choices=vouchers.List(CurrentId,quote.Subtotal)});
-                if(operation=="apply" && !RegistrationOtp.Consume("voucher-apply",CurrentId.ToString(),Request.UserHostAddress ?? "",30)) return Error("Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.");
-                var selectedCode=operation=="apply" ? code : selection==null?null:selection.Code;
-                if(string.IsNullOrEmpty(selectedCode)) return Json(new {success=true,code="",discount=0m,subtotal=quote.Subtotal});
-                var result=vouchers.Validate(CurrentId,selectedCode,quote.Subtotal);
-                if(operation=="apply") Session["cart-voucher"]=new VoucherSelection {UserId=CurrentId,Code=result.Code};
-                return Json(new {success=true,code=result.Code,discount=result.Discount,subtotal=quote.Subtotal});
+            if (operation == "remove")
+            {
+                Session.Remove("cart-voucher");
+                return Json(new { success = true, code = "", discount = 0m });
+            }
+            try
+            {
+                var result = service.EvaluateVoucher(CurrentId, operation, ids, code, selection, Request.UserHostAddress);
+                if (result.Choices != null)
+                    return Json(new { success = true, subtotal = result.Subtotal, choices = result.Choices });
+                if (operation == "apply")
+                    Session["cart-voucher"] = new VoucherSelection { UserId = CurrentId, Code = result.Voucher.Code };
+                return Json(new { success = true, code = result.Voucher?.Code ?? "",
+                    discount = result.Voucher?.Discount ?? 0m, subtotal = result.Subtotal });
             } catch(VoucherException ex) { if(operation=="preview")Session.Remove("cart-voucher"); return Error(ex.Message); }
             catch(InvalidOperationException ex) { return Error(ex.Message); }
         }
-        private ActionResult Snapshot() { var lines = service.Get(CurrentId); return Json(new { success = true, count = lines.Sum(x => (long)x.Quantity), lines }); }
+        private ActionResult Snapshot()
+        {
+            var cart = service.Snapshot(CurrentId);
+            return Json(new { success = true, count = cart.Count, lines = cart.Lines });
+        }
         private ActionResult Error(string message) { Response.StatusCode = 400; Response.TrySkipIisCustomErrors = true; return Json(new { success = false, message }); }
         protected override void OnException(ExceptionContext context)
         {

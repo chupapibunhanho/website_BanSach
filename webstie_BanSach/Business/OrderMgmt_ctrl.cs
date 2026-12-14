@@ -240,7 +240,7 @@ namespace webstie_BanSach.Business
                     result.ErrDesc = "Lấy thông tin đơn hàng thành công";
                     result.Data = new OrderDetailDto
                     {
-                        InventoryRecorded = Services.OrderLedger.HasDebit(db,order.OrderId),
+                        InventoryRecorded = Customer.OrderLedger.HasDebit(db,order.OrderId),
                         OrderId = order.OrderId,
                         OrderCode = order.OrderCode,
                         UserId = order.UserId,
@@ -342,11 +342,11 @@ namespace webstie_BanSach.Business
                         throw new InvalidOperationException("Số tiền hoặc trạng thái thanh toán chưa khớp. Cần đối soát.");
                     if (next == "CANCELLED")
                     {
-                        Services.OrderLedger.Cancel(db,orderId,previous,reason);
+                        Customer.OrderLedger.Cancel(db,orderId,previous,reason);
                     }
                     else
                     {
-                        if (!Services.OrderLedger.HasDebit(db,orderId))
+                        if (!Customer.OrderLedger.HasDebit(db,orderId))
                             throw new InvalidOperationException("Đơn cũ chưa có bằng chứng trừ kho. Cần đối soát.");
                         if (!collected && (!cod || order.PaymentStatusCode != "UNPAID" || next == "COMPLETED"))
                             throw new InvalidOperationException("Chưa có chứng từ thanh toán đủ tiền.");

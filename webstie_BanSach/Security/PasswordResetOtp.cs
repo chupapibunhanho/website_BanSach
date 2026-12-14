@@ -2,8 +2,9 @@ using System;
 using System.Runtime.Caching;
 using System.Threading;
 using System.Threading.Tasks;
+using webstie_BanSach.Infrastructure;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Security
 {
     public sealed class PasswordResetSession
     {
@@ -30,6 +31,21 @@ namespace webstie_BanSach.Services
         }
         public static PasswordResetSession Get(string token) { if (string.IsNullOrEmpty(token) || token.Length != 43) return null; var p = Pending.Get(token) as PasswordResetSession; return p != null && p.ExpiresUtc > DateTime.UtcNow ? p : null; }
         public static void Remove(PasswordResetSession p) { if (p != null) Pending.Remove(p.Token); }
+        public static async Task RemoveAsync(PasswordResetSession p)
+        {
+            if (p == null) return;
+            await p.Gate.WaitAsync();
+            try { Remove(p); }
+            finally { p.Gate.Release(); }
+        }
+
+        public static async Task<string> VerifyAsync(PasswordResetSession p, string code, string ip)
+        {
+            await p.Gate.WaitAsync();
+            try { return CheckLocked(p, code, ip); }
+            finally { p.Gate.Release(); }
+        }
+
         public static async Task<string> SendAsync(PasswordResetSession p, string ip)
         {
             await p.Gate.WaitAsync();

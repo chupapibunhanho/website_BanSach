@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     /// <summary>Reads the current catalog and ownership data; it never creates an order or changes a cart.</summary>
     public sealed class CheckoutQuoteLine

@@ -1,6 +1,6 @@
 @using webstie_BanSach.Security.Rbac
-@model webstie_BanSach.Services.OrderHistoryPage
-@using webstie_BanSach.Services
+@model webstie_BanSach.Business.Customer.OrderHistoryPage
+@using webstie_BanSach.Business.Customer
 @{ ViewBag.Title="Đơn hàng của tôi"; ViewBag.CancelOrigin="list"; ViewBag.CancelQuery=Model.Query; ViewBag.CancelStatus=Model.Status; ViewBag.CancelPeriod=Model.Period; ViewBag.CancelSort=Model.Sort; ViewBag.CancelPage=Model.Page; var vi=System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); }
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/account-profile.css")?v=1" /><link rel="stylesheet" href="@Url.Content("~/Content/account-orders.css")?v=cancel-20261211" /> }
 <div class="profile-page order-history">

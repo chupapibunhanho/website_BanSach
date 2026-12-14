@@ -4,9 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using webstie_BanSach.Security;
+using webstie_BanSach.Infrastructure;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Security
 {
     public sealed class PendingRegistration
     {
@@ -49,6 +49,19 @@ namespace webstie_BanSach.Services
         }
         public static PendingRegistration Get(string token) { if (string.IsNullOrEmpty(token) || token.Length != 43) return null; var p = Pending.Get(token) as PendingRegistration; return p != null && p.ExpiresUtc > DateTime.UtcNow ? p : null; }
         public static void Remove(PendingRegistration p) { if (p != null) Pending.Remove(p.Token); }
+        public static async Task<bool> TryRemoveForEditAsync(PendingRegistration p)
+        {
+            if (p == null) return false;
+            await p.Gate.WaitAsync();
+            try
+            {
+                if (Get(p.Token) != p) return false;
+                Remove(p);
+                return true;
+            }
+            finally { p.Gate.Release(); }
+        }
+
         public static async Task<string> SendAsync(PendingRegistration p, string ip)
         {
             await p.Gate.WaitAsync();

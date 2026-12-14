@@ -3,8 +3,8 @@ using System.Linq;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
 using webstie_BanSach.Security.Rbac;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers {
     public sealed class WishlistController : Controller {
@@ -36,12 +36,9 @@ namespace webstie_BanSach.Controllers {
         [RequirePermission(Permissions.Wishlist, Permissions.Cart)]
         [HttpPost,ValidateAntiForgeryToken] public ActionResult AddSelectedToCart(long[] ids) {
             if(!ModelState.IsValid || ids==null || ids.Length==0 || ids.Length>100 || ids.Any(x=>x<=0)) return Error("Danh sách sách không hợp lệ.");
-            ids=ids.Distinct().ToArray(); if(service.Owned(CurrentId,ids).Length!=ids.Length) throw new OwnedResourceNotFoundException();
-            var cart=new CartService(); var results=new System.Collections.Generic.List<object>();
-            foreach(var id in ids) { try { cart.Add(CurrentId,id,1); results.Add(new {bookId=id,success=true,message="Đã thêm vào giỏ."}); }
-                catch(InvalidOperationException) { results.Add(new {bookId=id,success=false,message="Sách không khả dụng hoặc số lượng vượt tồn kho."}); }
-                catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Transactions.TransactionException || ex is TimeoutException) { results.Add(new {bookId=id,success=false,message="Lỗi xử lý; vui lòng kiểm tra giỏ hàng trước khi thử lại."}); } }
-            return Json(new {success=true,results=results,count=cart.Count(CurrentId)});
+            var items = service.AddSelectedToCart(CurrentId, ids, out var count);
+            var results = items.Select(x => new { bookId = x.BookId, success = x.Success, message = x.Message }).ToList();
+            return Json(new { success = true, results, count });
         }
         private ActionResult Error(string message) { Response.StatusCode=400; Response.TrySkipIisCustomErrors=true; return Json(new {success=false,message=message}); }
         protected override void OnException(ExceptionContext context) {

@@ -9,7 +9,7 @@ Trước đây AdminAccess kiểm tra ADMIN, các controller Customer tự kiể
 1. CustomerAuthenticationFilter giải mã Forms cookie, kiểm tra hạn vé và nonce của AuthSessions. Truy vấn xác thực hiện có đối chiếu UserId, IsActive, role và dấu kiểm mật khẩu với phiên máy chủ. Nếu truy vấn thành công nhưng tài khoản không còn khớp, nonce bị loại bỏ. Không dùng Session["AdminId"] để cấp quyền.
 2. CustomerPrincipal cung cấp UserId, RoleName và DisplayName. PermissionFilter toàn cục đọc thuộc tính của chính method mà MVC đã chọn, chạy trước bộ lọc anti-forgery của action. PermissionService chỉ chấp nhận CustomerPrincipal đã xác thực, ID dương. RolePermissions tra tập quyền trong bộ nhớ, không truy vấn thêm. Role so sánh không phân biệt hoa thường, permission phân biệt hoa thường.
 3. Thiếu khai báo, tập quyền rỗng, role hoặc permission lạ đều không được cấp quyền. Nhiều quyền trên một action phải thỏa tất cả. AllowAnonymous công khai, GuestOnly chỉ dành cho người chưa đăng nhập. AllowGuest chỉ mở ngoại lệ cho checkout.customer đơn lẻ ngoài Admin. Guest không có hàng trong Roles. Vé không hợp lệ dẫn tới danh tính ẩn danh.
-4. AdminAccess vẫn kiểm tra ADMIN, ghi AdminId và AdminName từ principal và xác thực token mọi POST. POST ngoài nhóm Get* mở TransactionScope. Chỉ JSON ErrCode bằng 1 mới ghi AuditLog rồi Complete. Các nhánh lỗi không Complete. Hệ thống tệp của Upload nằm ngoài giao dịch SQL. ManagementBase trong Business/Management.cs truyền AdminAccess cho 5 controller trong ManagementController.cs.
+4. AdminAccess vẫn kiểm tra ADMIN, ghi AdminId và AdminName từ principal và xác thực token mọi POST. POST ngoài nhóm Get* mở TransactionScope. Chỉ JSON ErrCode bằng 1 mới ghi AuditLog rồi Complete. Các nhánh lỗi không Complete. Hệ thống tệp của Upload nằm ngoài giao dịch SQL. ManagementBase trong Controllers/ManagementBase.cs truyền AdminAccess cho 5 controller trong ManagementController.cs.
 5. Service kiểm tra tài nguyên thuộc người dùng và trạng thái nghiệp vụ. Razor dùng cùng PermissionService cho menu và nút. Guest vẫn có lối vào đăng nhập từ giỏ và yêu thích.
 
 ## Ma trận vai trò và quyền
@@ -173,17 +173,3 @@ try {
 4. Sequence Diagram cần cập nhật gồm đăng nhập và thu hồi phiên, Guest Checkout qua đăng nhập, giỏ và wishlist, áp mã, hồ sơ và địa chỉ, đọc/hủy/mua lại đơn, đánh giá, quản trị với audit và rollback, từ chối AJAX và anti-forgery.
 5. Class Diagram cần cập nhật BookStore_ClassDiagram.puml với CustomerPrincipal, AuthSessions, CustomerAuthenticationFilter, Permissions, RolePermissions, IPermissionService, PermissionService, RequirePermissionAttribute, GuestOnlyAttribute, PermissionFilter, AdminAccess, ManagementBase và quan hệ giữa controller, service, OwnedResourceNotFoundException. Không thêm bảng RBAC.
 
-## Tệp bàn giao
-
-Thêm mới trong webstie_BanSach gồm `Security/Rbac/Permissions.cs`, `Security/Rbac/PermissionService.cs` (bao gồm RolePermissions), `Security/Rbac/RequirePermissionAttribute.cs` (bao gồm PermissionFilter và GuestOnlyAttribute), `Services/OwnedResourceNotFoundException.cs`. Ngoài dự án có `tools/RbacSmoke.cs` và `docs/RBAC.md`.
-
-| Thư mục | Tệp đã sửa |
-|---|---|
-| webstie_BanSach/App_Start | `FilterConfig.cs` |
-| webstie_BanSach/Controllers | `AccountController.cs`, `AdminAccess.cs`, `AuthorMgmtController.cs`, `BookController.cs`, `BookMgmtController.cs`, `CartController.cs`, `CategoryMgmtController.cs`, `CheckoutController.cs`, `DashboardController.cs`, `HomeController.cs`, `ManagementController.cs`, `OrderHistoryController.cs`, `OrderMgmtController.cs`, `PublisherMgmtController.cs`, `ReviewController.cs`, `VoucherController.cs`, `WishlistController.cs` |
-| webstie_BanSach/Security | `CustomerAuthentication.cs` |
-| webstie_BanSach/Services | `AddressService.cs`, `CartService.cs`, `CheckoutOrderService.cs`, `CheckoutQuoteService.cs`, `OrderCancellationService.cs`, `OrderDetailService.cs`, `OrderHistoryService.cs`, `VoucherService.cs`, `WishlistService.cs` |
-| webstie_BanSach/Views/Book | `Details.cshtml`, `_QuickView.cshtml` |
-| webstie_BanSach/Views/OrderHistory | `Details.cshtml`, `Index.cshtml` |
-| webstie_BanSach/Views/Shared | `_AccountSidebar.cshtml`, `_AdminLayout.cshtml`, `_BookCard.cshtml`, `_CustomerHeader.cshtml`, `_Layout.cshtml` |
-| webstie_BanSach | `webstie_BanSach.csproj` |

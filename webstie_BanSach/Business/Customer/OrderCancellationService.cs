@@ -1,11 +1,28 @@
 ﻿using System;
 using System.Linq;
 using System.Transactions;
+using System.Threading.Tasks;
 using webstie_BanSach.Models;
+using webstie_BanSach.Infrastructure;
 
-namespace webstie_BanSach.Services {
+namespace webstie_BanSach.Business.Customer {
     public sealed class OrderCancellationResult { public bool Cancelled {get;set;} public OrderEmailDetails Email {get;set;} }
     public sealed class OrderCancellationService {
+        public async Task<bool> NotifyCancelledAsync(OrderCancellationResult result)
+        {
+            if (!result.Cancelled) return false;
+            try
+            {
+                await EmailService.SendOrderCancellationAsync(result.Email);
+                return true;
+            }
+            catch (Exception)
+            {
+                System.Diagnostics.Trace.TraceWarning("Không gửi được email thông báo hủy đơn.");
+                return false;
+            }
+        }
+
         public OrderCancellationResult CancelCustomer(long userId,long orderId) {
             if(userId<=0 || orderId<=0) throw new InvalidOperationException("Đơn hàng không hợp lệ.");
             using(var tx=new TransactionScope(TransactionScopeOption.Required,new TransactionOptions {IsolationLevel=IsolationLevel.Serializable,Timeout=TimeSpan.FromSeconds(30)}))

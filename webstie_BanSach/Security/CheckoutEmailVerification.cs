@@ -3,8 +3,9 @@ using System.Net.Mail;
 using System.Runtime.Caching;
 using System.Threading;
 using System.Threading.Tasks;
+using webstie_BanSach.Infrastructure;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Security
 {
     // One instance belongs to one server-side checkout session and is never a global identity.
     public sealed class CheckoutEmailVerification

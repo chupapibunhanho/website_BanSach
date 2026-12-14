@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
 using System.Runtime.Caching;
+using System.Threading.Tasks;
+using webstie_BanSach.Infrastructure;
 using webstie_BanSach.Models;
 using webstie_BanSach.Security;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     public enum ChangePasswordOutcome { Success, WrongPassword, InvalidPassword, SamePassword, Locked, Limited, Changed, Unavailable }
     public sealed class ChangePasswordResult
@@ -16,6 +18,22 @@ namespace webstie_BanSach.Services
     }
     public sealed class ChangePasswordService
     {
+        // The controller revokes the HTTP session before requesting this notice.
+        public async Task<bool> NotifyChangedAsync(ChangePasswordResult result)
+        {
+            if (result.Outcome != ChangePasswordOutcome.Success) return false;
+            try
+            {
+                await EmailService.SendChangePasswordNoticeAsync(result.Email, result.FullName, DateTime.UtcNow);
+                return true;
+            }
+            catch (Exception)
+            {
+                System.Diagnostics.Trace.TraceWarning("Change password notification delivery failed.");
+                return false;
+            }
+        }
+
         private sealed class Attempt { public int Failures; public DateTime LockedUntilUtc; }
         private static readonly MemoryCache Attempts = new MemoryCache("ChangePasswordAttempts");
         private static readonly object[] Locks = Enumerable.Range(0, 128).Select(x => new object()).ToArray();

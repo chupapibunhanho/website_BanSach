@@ -7,7 +7,7 @@ using webstie_BanSach.Models;
 using webstie_BanSach.Security;
 using webstie_BanSach.ViewModels;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     public sealed class AddressException : InvalidOperationException { public AddressException(string message) : base(message) { } }
     public sealed class AddressService

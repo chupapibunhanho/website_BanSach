@@ -5,7 +5,7 @@
     var fallback = Url.Content("~/Content/Images/default-book.jpg");
     var image = string.IsNullOrWhiteSpace(b.CoverUrl) ? fallback : Url.Content(b.CoverUrl);
     var isNew = b.CreatedAtUtc <= DateTime.UtcNow && b.CreatedAtUtc >= DateTime.UtcNow.AddDays(-7);
-    var reviewState=ViewBag.ReviewState as webstie_BanSach.Services.ReviewWriteModel;
+    var reviewState=ViewBag.ReviewState as webstie_BanSach.Business.Customer.ReviewWriteModel;
 }
 @section styles {
     <link rel="stylesheet" href="@Url.Content("~/Content/home-components.css")" />

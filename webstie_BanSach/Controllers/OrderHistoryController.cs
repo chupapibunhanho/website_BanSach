@@ -3,8 +3,8 @@ using System.Web;
 using System.Web.Mvc;
 using System.Threading.Tasks;
 using webstie_BanSach.Security;
-using webstie_BanSach.Services;
 using webstie_BanSach.Security.Rbac;
+using webstie_BanSach.Business.Customer;
 
 namespace webstie_BanSach.Controllers {
     public sealed class OrderHistoryController : Controller {
@@ -33,10 +33,12 @@ namespace webstie_BanSach.Controllers {
         [HttpPost,ValidateAntiForgeryToken] public async Task<ActionResult> Cancel(long? id,string origin,string q,string status,string period,string sort,int page=1) {
             if(!ModelState.IsValid || !id.HasValue || id.Value<=0) return new HttpStatusCodeResult(400);
             try {
-                var result=new OrderCancellationService().CancelCustomer(((CustomerPrincipal)User).UserId,id.Value);
+                var service = new OrderCancellationService();
+                var result = service.CancelCustomer(((CustomerPrincipal)User).UserId,id.Value);
                 if(result.Cancelled) {
                     TempData["CancelNotice"]="Hủy đơn hàng thành công. Voucher đã dùng không được hoàn lại.";
-                    try {await EmailService.SendOrderCancellationAsync(result.Email);} catch(Exception) {System.Diagnostics.Trace.TraceWarning("Không gửi được email thông báo hủy đơn."); TempData["CancelNotice"]="Đơn đã hủy thành công; không gửi được email thông báo. Voucher đã dùng không được hoàn lại.";}
+                    if (!await service.NotifyCancelledAsync(result))
+                        TempData["CancelNotice"] = "Đơn đã hủy thành công; không gửi được email thông báo. Voucher đã dùng không được hoàn lại.";
                 } else TempData["CancelNotice"]="Đơn hàng đã được hủy trước đó; không hoàn kho lại.";
             } catch(InvalidOperationException e) {TempData["CancelError"]=e.Message;}
             catch(Exception e) when(e is System.Data.SqlClient.SqlException || e is System.Transactions.TransactionException || e is TimeoutException) {TempData["CancelError"]="Không thể xác nhận trạng thái hủy. Vui lòng tải lại đơn trước khi thử lại.";}

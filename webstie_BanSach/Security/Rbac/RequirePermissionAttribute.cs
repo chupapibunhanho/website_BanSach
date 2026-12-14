@@ -27,7 +27,7 @@ namespace webstie_BanSach.Security.Rbac
 
         public void OnException(ExceptionContext context)
         {
-            if (!(context.Exception is Services.OwnedResourceNotFoundException)) return;
+            if (!(context.Exception is Business.Customer.OwnedResourceNotFoundException)) return;
             var http = context.HttpContext;
             http.Response.TrySkipIisCustomErrors = true;
             http.Response.StatusCode = 404;

@@ -1,4 +1,4 @@
-@model webstie_BanSach.Services.ReviewWriteModel
+@model webstie_BanSach.Business.Customer.ReviewWriteModel
 @{ViewBag.Title="Đánh giá sản phẩm";var names=new[]{"","Rất không hài lòng","Không hài lòng","Bình thường","Hài lòng","Rất hài lòng"};}
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/book-review.css")?v=20261211" /> }
 <main class="review-write"><a class="review-back" href="@Url.Action("Details","Book",new {id=Model.BookId})#reviews">← Quay lại sách</a><section class="review-write-card"><h1>Đánh giá sản phẩm</h1><div class="review-book"><img src="@(String.IsNullOrWhiteSpace(Model.CoverUrl)?Url.Content("~/Content/Images/default-book.jpg"):Url.Content(Model.CoverUrl))" alt="" width="80" height="110"/><div><strong>@Model.BookTitle</strong><p>@Model.Authors</p>@if(Model.Eligible){<span class="review-verified">Đã mua hàng</span>}</div></div>

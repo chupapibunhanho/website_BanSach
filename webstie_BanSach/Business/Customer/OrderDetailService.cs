@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
 
-namespace webstie_BanSach.Services {
+namespace webstie_BanSach.Business.Customer {
     public sealed class OrderDetailItem {
         public long BookId {get;set;} public string Title {get;set;} public string CoverUrl {get;set;} public int Quantity {get;set;} public decimal UnitPrice {get;set;}
         public decimal CurrentPrice {get;set;} public int Stock {get;set;} public int InCart {get;set;} public bool Available {get;set;} public bool Reviewed {get;set;}

@@ -4,9 +4,17 @@ using System.Linq;
 using System.Transactions;
 using webstie_BanSach.Models;
 using webstie_BanSach.ViewModels;
+using webstie_BanSach.Security;
 
-namespace webstie_BanSach.Services {
+namespace webstie_BanSach.Business.Customer {
     public sealed class WishlistSnapshot { public long Total { get; set; } public long? BookId { get; set; } }
+    public sealed class WishlistCartItem
+    {
+        public long BookId { get; set; }
+        public bool Success { get; set; }
+        public string Message { get; set; }
+    }
+
     public sealed class WishlistService {
         private readonly Func<DatabaseDataContext> createContext;
         public WishlistService() : this(() => new DatabaseDataContext()) { }
@@ -43,6 +51,36 @@ namespace webstie_BanSach.Services {
                 db.Favorites.DeleteAllOnSubmit(items); db.SubmitChanges(); tx.Complete();
             }
         }
+        public IList<WishlistCartItem> AddSelectedToCart(long userId, long[] ids, out long count)
+        {
+            ids = ids.Distinct().ToArray();
+            if (Owned(userId, ids).Length != ids.Length) throw new OwnedResourceNotFoundException();
+
+            var cart = new CartService();
+            var results = new List<WishlistCartItem>();
+            foreach (var id in ids)
+            {
+                var item = new WishlistCartItem { BookId = id };
+                try
+                {
+                    cart.Add(userId, id, 1);
+                    item.Success = true;
+                    item.Message = "Đã thêm vào giỏ.";
+                }
+                catch (InvalidOperationException)
+                {
+                    item.Message = "Sách không khả dụng hoặc số lượng vượt tồn kho.";
+                }
+                catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TransactionException || ex is TimeoutException)
+                {
+                    item.Message = "Lỗi xử lý; vui lòng kiểm tra giỏ hàng trước khi thử lại.";
+                }
+                results.Add(item);
+            }
+            count = cart.Count(userId);
+            return results;
+        }
+
         public long[] Owned(long userId,long[] ids) { using(var db=createContext()) return db.Favorites.Where(x=>x.UserId==userId && ids.Contains(x.BookId)).Select(x=>x.BookId).ToArray(); }
         public WishlistViewModel Get(long userId,string search,string sort,int page) {
             search=(search ?? "").Trim(); if(search.Length>200) throw new InvalidOperationException("Từ khóa quá dài.");

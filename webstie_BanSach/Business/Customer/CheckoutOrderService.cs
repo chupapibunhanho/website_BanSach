@@ -3,7 +3,7 @@ using System.Linq;
 using System.Transactions;
 using webstie_BanSach.Models;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     public sealed class CheckoutOrderService
     {

@@ -3,7 +3,7 @@ using System.Linq;
 using System.Transactions;
 using webstie_BanSach.Models;
 
-namespace webstie_BanSach.Services {
+namespace webstie_BanSach.Business.Customer {
     public sealed class ReviewWriteModel { public long BookId {get;set;} public string BookTitle {get;set;} public string CoverUrl {get;set;} public string Authors {get;set;} public int Rating {get;set;} public string Title {get;set;} public string Comment {get;set;} public bool Eligible {get;set;} public bool Existing {get;set;} public bool Hidden {get;set;} public bool Ordered {get;set;} public int ExistingRating {get;set;} public string ExistingTitle {get;set;} public string ExistingComment {get;set;} }
     public sealed class ReviewService {
         public ReviewWriteModel GetState(DatabaseDataContext db,long userId,long bookId) {

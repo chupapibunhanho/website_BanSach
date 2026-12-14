@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.Caching;
 using System.Web;
-using webstie_BanSach.Controllers;
+using webstie_BanSach.ViewModels;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Security
 {
     // A handoff is issued only after authentication and is consumed once by the same user.
     public static class CheckoutHandoff

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using webstie_BanSach.Models;
 using webstie_BanSach.ViewModels;
 
-namespace webstie_BanSach.Services
+namespace webstie_BanSach.Business.Customer
 {
     public sealed class ProfileService
     {

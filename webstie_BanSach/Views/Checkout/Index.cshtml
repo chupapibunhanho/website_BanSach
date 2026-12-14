@@ -1,4 +1,4 @@
-@model webstie_BanSach.Controllers.CheckoutFlow
+@model webstie_BanSach.ViewModels.CheckoutFlow
 @{ ViewBag.Title = "Thanh toán"; }
 @section styles { <link rel="stylesheet" href="@Url.Content("~/Content/checkout.css")?v=checkout-address-20261211" /><link rel="stylesheet" href="@Url.Content("~/Content/voucher.css")?v=fix-20261211"/> }
 <div class="checkout-page">
@@ -62,11 +62,11 @@
                     <div><strong>@line.Title</strong><br />@line.Quantity × @line.UnitPrice.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</div><strong>@line.LineTotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></div>
             }
             <p><span>Tạm tính</span><strong id="checkout-subtotal">@Model.Quote.Subtotal.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
-            @if(Model.UserId.HasValue) { @Html.Partial("_VoucherPanel",new webstie_BanSach.Services.VoucherPanelModel {Checkout=true,Code=Model.VoucherCode,Token=Model.Token,Subtotal=Model.Quote.Subtotal,Discount=Model.VoucherDiscount}) }
+            @if(Model.UserId.HasValue) { @Html.Partial("_VoucherPanel",new webstie_BanSach.Business.Customer.VoucherPanelModel {Checkout=true,Code=Model.VoucherCode,Token=Model.Token,Subtotal=Model.Quote.Subtotal,Discount=Model.VoucherDiscount}) }
             else { <div class="voucher-panel"><h3>Mã giảm giá</h3><p>Vui lòng đăng nhập để sử dụng mã giảm giá.</p><button type="submit" form="checkout-form" class="voucher-link" formnovalidate formaction="@Url.Action("BeginLogin","Checkout")">Đăng nhập</button></div> }
             <p><span>Giảm giá</span><strong id="checkout-discount">@Model.VoucherDiscount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) ₫</strong></p>
-            <p><span>Phí vận chuyển</span><strong>@webstie_BanSach.Services.CheckoutOrderService.ShippingFee.ToString("N0") ₫</strong></p>
-            <p><strong>Tổng thanh toán</strong><strong id="checkout-total">@((Model.Quote.Subtotal-Model.VoucherDiscount + webstie_BanSach.Services.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
+            <p><span>Phí vận chuyển</span><strong>@webstie_BanSach.Business.Customer.CheckoutOrderService.ShippingFee.ToString("N0") ₫</strong></p>
+            <p><strong>Tổng thanh toán</strong><strong id="checkout-total">@((Model.Quote.Subtotal-Model.VoucherDiscount + webstie_BanSach.Business.Customer.CheckoutOrderService.ShippingFee).ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))) ₫</strong></p>
             <a href="@Url.Action("Index", Model.UserId.HasValue ? "Cart" : "Book")">← Quay lại</a>
         </aside>
     </div>
@@ -74,7 +74,7 @@
 @if(Model.UserId.HasValue) {
 <div class="modal fade" id="checkout-address-modal" tabindex="-1" aria-labelledby="checkout-address-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="checkout-address-title">Chọn địa chỉ giao hàng</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div><div class="modal-body">
     <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="" @(Model.SelectedAddressId.HasValue ? "" : "checked") /> Nhập địa chỉ dùng một lần</label>
-    @if(Model.Addresses!=null) { foreach(var saved in Model.Addresses) { var usable=webstie_BanSach.Services.AddressService.Usable(saved); <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="@saved.Id" data-version="@saved.Version" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Line" data-city="@saved.City" @(saved.Id==Model.SelectedAddressId ? "checked" : "") @(!usable ? "disabled" : "") /><span><strong>@saved.Name</strong> — @saved.Phone<br/>@saved.Line, @saved.City @if(saved.IsDefault){<span class="checkout-address-badge">Mặc định</span>} @if(!usable){<span>(Cần chỉnh sửa trước khi sử dụng)</span>}</span></label> } }
+    @if(Model.Addresses!=null) { foreach(var saved in Model.Addresses) { var usable=webstie_BanSach.Business.Customer.AddressService.Usable(saved); <label class="checkout-address-choice"><input type="radio" name="checkout-address-choice" value="@saved.Id" data-version="@saved.Version" data-name="@saved.Name" data-phone="@saved.Phone" data-address="@saved.Line" data-city="@saved.City" @(saved.Id==Model.SelectedAddressId ? "checked" : "") @(!usable ? "disabled" : "") /><span><strong>@saved.Name</strong> — @saved.Phone<br/>@saved.Line, @saved.City @if(saved.IsDefault){<span class="checkout-address-badge">Mặc định</span>} @if(!usable){<span>(Cần chỉnh sửa trước khi sử dụng)</span>}</span></label> } }
     @if(Model.Addresses==null || Model.Addresses.Count==0){<p>Bạn chưa có địa chỉ được lưu.</p>}
     </div><div class="modal-footer"><button type="submit" form="checkout-form" class="btn btn-light" formnovalidate formaction="@Url.Action("AddAddressFromCheckout","Checkout")">Thêm địa chỉ mới</button><button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button><button type="button" id="checkout-confirm-address" class="btn btn-primary" data-bs-dismiss="modal">Xác nhận địa chỉ</button></div></div></div></div>
 }
