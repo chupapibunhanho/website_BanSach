@@ -1,4 +1,5 @@
-﻿using System;
+﻿using webstie_BanSach.Security.Rbac;
+using System;
 using System.Web;
 using System.Web.Mvc;
 using webstie_BanSach.Security;
@@ -13,11 +14,13 @@ namespace webstie_BanSach.Controllers {
             Response.SuppressFormsAuthenticationRedirect=true;Response.TrySkipIisCustomErrors=true;
             context.Result=!signed ? (ActionResult)RedirectToAction("Login","Account",new {returnUrl=Url.Action("Details","Book",new {id=context.RouteData.Values["id"]})}) : new HttpStatusCodeResult(403);
         }
+        [RequirePermission(Permissions.Review)]
         [HttpGet] public ActionResult Write(long? id) {
             if(!id.HasValue || id<=0)return HttpNotFound();
             try {var model=new ReviewService().Get(long.Parse(User.Identity.Name),id.Value);return model==null?(ActionResult)HttpNotFound():View().WithFields(CustomerDisplay.Fields(model));}
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException){Response.StatusCode=503;Response.TrySkipIisCustomErrors=true;return Content("Không thể tải biểu mẫu đánh giá. Vui lòng thử lại.");}
         }
+        [RequirePermission(Permissions.Review)]
         [HttpPost,ValidateAntiForgeryToken] public ActionResult Write(long? id,int? rating,string title,string comment) {
             if(!id.HasValue || id<=0)return new HttpStatusCodeResult(400);
             var userId=long.Parse(User.Identity.Name);

@@ -20,6 +20,12 @@ namespace webstie_BanSach.Models
         }
     }
 
+    public partial class CouponRedemption
+    {
+        [Column(DbType = "DateTime2", CanBeNull = true)]
+        public System.DateTime? ReleasedAt { get; set; }
+    }
+
     public partial class Category
     {
         private int? _adminParentId;

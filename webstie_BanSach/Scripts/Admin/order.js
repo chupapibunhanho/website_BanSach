@@ -10,9 +10,6 @@
             var previous;
             $('#btnSave').prop('disabled', true);
             $('#ddlStatusCode').on('change', function () {
-                var cancel = this.value === 'CANCELLED';
-                $('#reasonWrap').prop('hidden', !cancel);
-                $('#cancelReason').prop('required', cancel);
                 $('#txtCarrierName,#txtTrackingNumber')
                     .prop('readonly', this.value !== 'SHIPPING')
                     .prop('required', this.value === 'SHIPPING');
@@ -46,7 +43,7 @@
                     var choices = d.InventoryRecorded ? steps[previous] || [] : [];
                     if (!d.InventoryRecorded && steps[previous])
                         $('#updateOrderForm').prepend(
-                            '<div class="alert alert-warning">Đơn cũ chưa có nhật ký trừ kho. Cần đối soát trước khi xử lý.</div>'
+                            '<div class="alert alert-warning">Chưa xác minh được số lượng đã trừ kho. Cần đối soát trước khi xử lý.</div>'
                         );
                     var status = $('#ddlStatusCode')
                         .empty()
@@ -96,8 +93,7 @@
                     txt_StatusCode: $('#ddlStatusCode').val(),
                     expectedStatus: previous,
                     txt_CarrierName: $.trim($('#txtCarrierName').val()),
-                    txt_TrackingNumber: $.trim($('#txtTrackingNumber').val()),
-                    reason: $.trim($('#cancelReason').val())
+                    txt_TrackingNumber: $.trim($('#txtTrackingNumber').val())
                 };
                 $('#btnSave').prop('disabled', true).text('Đang lưu...');
                 $.ajax({
@@ -180,9 +176,9 @@
                     ['COMPLETED', 'RETURNED', 'CANCELLED'].includes(String(d.StatusCode).toUpperCase())
                 ) {
                     $('#btnEdit').hide();
-                    if (!d.InventoryRecorded)
+                    if (!d.InventoryRecorded && !['COMPLETED', 'RETURNED', 'CANCELLED'].includes(d.StatusCode))
                         $('#btnEdit').before(
-                            $('<span class="text-muted me-2">').text('Đơn cũ chưa có nhật ký trừ kho')
+                            $('<span class="text-muted me-2">').text('Chưa xác minh được số lượng đã trừ kho')
                         );
                 }
                 setField('OrderCode', d.OrderCode);

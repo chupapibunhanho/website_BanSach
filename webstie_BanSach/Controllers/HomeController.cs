@@ -8,12 +8,15 @@ namespace webstie_BanSach.Controllers
 {
     public class HomeController : Controller
     {
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult BestSellersPartial() => PartialView("Partials/_BestSellersList").WithFields(new ViewDataDictionary { { "Books", Home_ctrl.BestSellers().Select(b => CustomerDisplay.Fields(b)).ToList() } });
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult NewestPartial() => PartialView("Partials/_NewestList").WithFields(new ViewDataDictionary { { "Books", Home_ctrl.Newest().Select(b => CustomerDisplay.Fields(b)).ToList() } });
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult CategoriesPartial() => PartialView("Partials/_CategoriesList").WithFields(new ViewDataDictionary { { "Categories", Home_ctrl.Categories()?.Select(row => (CategoryId: row.CategoryId, Name: row.Name)).ToList() } });
 
@@ -31,6 +34,8 @@ namespace webstie_BanSach.Controllers
             base.OnResultExecuted(context);
         }
 #endif
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult Index()
         {
             var watch = Stopwatch.StartNew();
@@ -45,6 +50,8 @@ namespace webstie_BanSach.Controllers
             return View().WithFields(new ViewDataDictionary { { "Banners", banner?.Select(row => (BookId: row.BookId, Title: row.Title, Description: row.Description, CoverUrl: row.CoverUrl)).ToList() } });
         }
 
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult About()
         {
             ViewBag.Message = "Your application description page.";
@@ -52,6 +59,8 @@ namespace webstie_BanSach.Controllers
             return View();
         }
 
+        [AllowAnonymous]
+        [HttpGet]
         public ActionResult Contact()
         {
             ViewBag.Message = "Your contact page.";

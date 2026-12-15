@@ -7,7 +7,11 @@ namespace webstie_BanSach.Business.Customer
 {
     public sealed class CheckoutFlow
     {
-        public string Token, OrderCode, Email, Name, Phone, City, Ward, Address;
+        public string Token, Email, Name, Phone, City, Ward, Address;
+        private readonly string nonce = Guid.NewGuid().ToString("N");
+        public string OrderCode => Quote != null
+            ? CheckoutInventory.Code(nonce.Substring(0, 18), UserId.GetValueOrDefault(), Quote.Lines.Select(i => (i.BookId, i.Quantity)))
+            : nonce;
         public long? UserId;
         public DateTime ExpiresUtc;
         public DateTime OrderCreatedAtUtc;

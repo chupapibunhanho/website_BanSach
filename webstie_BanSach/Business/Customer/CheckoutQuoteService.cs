@@ -58,7 +58,7 @@ namespace webstie_BanSach.Business.Customer
                             where c.UserId == userId && ids.Contains(i.CartItemId)
                             select new { i.CartItemId, i.BookId, i.Quantity, b.Title, b.CoverUrl,
                                 b.Stock, b.Price, b.Active, b.IsDeleted }).ToList();
-                if (rows.Count != ids.Length) throw new InvalidOperationException("Sản phẩm không tồn tại hoặc không thuộc giỏ hàng của bạn.");
+                if (rows.Count != ids.Length) throw new OwnedResourceNotFoundException();
                 if (rows.Any(x => !x.Active || x.IsDeleted)) throw new InvalidOperationException("Một số sách không còn kinh doanh.");
                 if (rows.Any(x => x.Stock <= 0)) throw new InvalidOperationException("Một số sách đã hết hàng.");
                 if (rows.Any(x => x.Quantity <= 0 || x.Quantity > CartService.MaxQuantity)) throw new InvalidOperationException("Số lượng sách không hợp lệ.");
@@ -68,7 +68,7 @@ namespace webstie_BanSach.Business.Customer
             }
         }
 
-        private static CheckoutQuote Validate(IList<CheckoutQuoteLine> lines)
+        internal static CheckoutQuote Validate(IList<CheckoutQuoteLine> lines)
         {
             var quote = new CheckoutQuote { Lines = lines };
             if (lines.Count == 0 || lines.Any(x => x.UnitPrice < 0) || quote.Subtotal > MaxSubtotal)

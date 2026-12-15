@@ -1,4 +1,5 @@
-﻿using System.Transactions;
+﻿using webstie_BanSach.Security.Rbac;
+using System.Transactions;
 using webstie_BanSach.Infrastructure;
 using System;
 using System.Linq;
@@ -26,6 +27,7 @@ namespace webstie_BanSach.Controllers
                 Session["checkout-login-intent"] is bool && (bool)Session["checkout-login-intent"])
                 ViewBag.CheckoutReturnUrl = Url.Action("Index", "Checkout");
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Login(string returnUrl)
         {
@@ -40,6 +42,7 @@ namespace webstie_BanSach.Controllers
             return View().WithFields(CustomerDisplay.Fields(new LoginViewModel { ReturnUrl = returnUrl, Email = !string.IsNullOrEmpty(savedEmail) && savedEmail.Length <= 255 && ValidEmail(savedEmail) ? savedEmail : "" }));
         }
 
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Login(LoginViewModel model)
         {
@@ -86,6 +89,7 @@ namespace webstie_BanSach.Controllers
 
         }
 
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult LoginStatus(string email)
         {
@@ -107,6 +111,7 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Register()
         {
@@ -115,6 +120,7 @@ namespace webstie_BanSach.Controllers
             return View().WithFields(CustomerDisplay.Fields(new RegisterViewModel { FullName = TempData["RegistrationEditName"] as string, Email = TempData["RegistrationEditEmail"] as string }));
         }
 
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> Register(RegisterViewModel model)
         {
@@ -149,6 +155,7 @@ namespace webstie_BanSach.Controllers
         }
         private PendingRegistration CurrentRegistration() { var c = Request.Cookies["bookstore_registration"]; return RegistrationOtp.Get(c == null ? null : c.Value); }
         private void ClearRegistrationCookie() { var cookie = new HttpCookie("bookstore_registration", "") { HttpOnly = true, Secure = Request.IsSecureConnection, SameSite = SameSiteMode.Lax, Expires = DateTime.UtcNow.AddDays(-1), Path = Request.ApplicationPath == "/" ? "/" : Request.ApplicationPath }; Response.Cookies.Add(cookie); }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult VerifyRegistration()
         {
@@ -157,6 +164,7 @@ namespace webstie_BanSach.Controllers
             ViewBag.CodeAvailable = p.Mac != null && p.CodeExpiresUtc > DateTime.UtcNow; ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); ViewBag.CodeExpiresUtc = p.CodeExpiresUtc.ToString("o"); ViewBag.ResendUtc = p.ResendUtc.ToString("o"); ViewBag.ServerUtc = DateTime.UtcNow.ToString("o");
             return View();
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ResendRegistrationCode()
         {
@@ -166,6 +174,7 @@ namespace webstie_BanSach.Controllers
             TempData["OtpMessage"] = error ?? "Đã gửi mã xác thực mới. Mã cũ không còn hiệu lực.";
             return RedirectToAction("VerifyRegistration");
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> EditRegistration()
         {
@@ -173,6 +182,7 @@ namespace webstie_BanSach.Controllers
             if (p != null) { await p.Gate.WaitAsync(); try { if (RegistrationOtp.Get(p.Token) == p) { TempData["RegistrationEditName"] = p.FullName; TempData["RegistrationEditEmail"] = p.Email; RegistrationOtp.Remove(p); } else TempData["RegistrationError"] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại."; } finally { p.Gate.Release(); } } else TempData["RegistrationError"] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.";
             ClearRegistrationCookie(); return RedirectToAction("Register");
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> VerifyRegistration(string code)
         {
@@ -191,6 +201,7 @@ namespace webstie_BanSach.Controllers
                 } catch (Exception ex) when (ex is InvalidOperationException || ex is TransactionException) { TempData["OtpMessage"] = "Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại."; return RedirectToAction("VerifyRegistration"); }
             } finally { p.Gate.Release(); }
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult RegistrationSuccess()
         {
@@ -206,6 +217,7 @@ namespace webstie_BanSach.Controllers
         }
         private async Task RemoveResetAsync(PasswordResetSession p) { if (p == null) return; await p.Gate.WaitAsync(); try { PasswordResetOtp.Remove(p); } finally { p.Gate.Release(); } }
         private static async Task PadResetResponseAsync(System.Diagnostics.Stopwatch watch) { var delay = 2000 - (int)watch.ElapsedMilliseconds; if (delay > 0) await Task.Delay(delay); }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult ForwardForgotPassword(string email)
         {
@@ -213,11 +225,13 @@ namespace webstie_BanSach.Controllers
             TempData["ForgotPasswordPrefill"] = email != null && email.Length <= 255 ? email : "";
             return RedirectToAction("ForgotPassword");
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult ForgotPassword()
         {
             NoCache(); return View().WithFields(CustomerDisplay.Fields(new ForgotPasswordViewModel { Email = TempData["ForgotPasswordPrefill"] as string ?? "" }));
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ForgotPassword(ForgotPasswordViewModel model)
         {
@@ -237,6 +251,7 @@ namespace webstie_BanSach.Controllers
             if (PasswordResetOtp.Get(p.Token) != p) { TempData["ResetNotice"] = ResetMessage; return RedirectToAction("ForgotPassword"); }
             SetResetCookie(p); TempData["ResetNotice"] = ResetMessage; return RedirectToAction("VerifyPasswordReset");
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult VerifyPasswordReset()
         {
@@ -246,6 +261,7 @@ namespace webstie_BanSach.Controllers
             ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); ViewBag.CodeAvailable = p.Mac != null && p.CodeExpiresUtc > DateTime.UtcNow;
             ViewBag.CodeExpiresUtc = p.CodeExpiresUtc.ToString("o"); ViewBag.ResendUtc = p.ResendUtc.ToString("o"); ViewBag.ServerUtc = DateTime.UtcNow.ToString("o"); return View();
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> VerifyPasswordReset(string code, string flow)
         {
@@ -256,6 +272,7 @@ namespace webstie_BanSach.Controllers
             try { var error = PasswordResetOtp.CheckLocked(p, code, Request.UserHostAddress); if (error != null) { TempData["ResetOtpError"] = error; return RedirectToAction("VerifyPasswordReset"); } return RedirectToAction("ResetPassword"); }
             finally { p.Gate.Release(); }
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ResendPasswordReset(string flow)
         {
@@ -265,6 +282,7 @@ namespace webstie_BanSach.Controllers
             var sendResult = await PasswordResetOtp.SendAsync(p, Request.UserHostAddress); await PadResetResponseAsync(timer);
             TempData["ResetNotice"] = sendResult == "wait" ? "Vui lòng đợi trước khi gửi lại mã." : sendResult == "limit" ? "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau." : ResetMessage; return RedirectToAction("VerifyPasswordReset");
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ChangeResetEmail(string flow)
         {
@@ -273,12 +291,14 @@ namespace webstie_BanSach.Controllers
         private string ResetFlow(PasswordResetSession p) { return RegistrationOtp.Key("password-reset-tab\n" + p.Token); }
         private bool ValidResetFlow(PasswordResetSession p, string flow) { return p != null && AuthSessions.FixedTimeEquals(ResetFlow(p), flow); }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult ResetPassword()
         {
             NoCache(); var p = CurrentPasswordReset(); if (!Account_ctrl.ValidResetGrant(p)) { TempData["ResetNotice"] = "Phiên khôi phục không còn hợp lệ. Vui lòng bắt đầu lại."; return RedirectToAction("ForgotPassword"); }
             ViewBag.ResetFlow = ResetFlow(p); ViewBag.MaskedEmail = RegistrationOtp.Mask(p.Email); return View();
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ResetPassword(ResetPasswordViewModel model, string flow)
         {
@@ -302,11 +322,13 @@ namespace webstie_BanSach.Controllers
                 } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException || ex is TransactionException) { ModelState.AddModelError("", "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại."); return View(); }
             } finally { p.Gate.Release(); }
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult PasswordResetSuccess()
         {
             NoCache(); if (!(TempData.Peek("PasswordResetComplete") is bool) || !(bool)TempData.Peek("PasswordResetComplete")) return RedirectToAction("ForgotPassword"); return View();
         }
+        [AllowAnonymous]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Logout()
         {
@@ -324,6 +346,7 @@ namespace webstie_BanSach.Controllers
             }
             return null;
         }
+        [RequirePermission(Permissions.ProfileRead)]
         [HttpGet]
         public new ActionResult Profile() {
             var denied = ProfileAccess(); if (denied != null) return denied;
@@ -337,6 +360,7 @@ namespace webstie_BanSach.Controllers
                 return Content("Không thể tải hồ sơ lúc này. Vui lòng thử lại sau.");
             }
         }
+        [RequirePermission(Permissions.ProfileUpdate)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult UpdateProfile(UpdateProfileRequest request) {
             var denied = ProfileAccess(); if (denied != null) return denied;
@@ -363,17 +387,20 @@ namespace webstie_BanSach.Controllers
             }
         }
 
+        [RequirePermission(Permissions.Addresses)]
         [HttpGet]
         public ActionResult AddressList() {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
             try { return View().WithFields(CustomerDisplay.Fields(new AddressListViewModel { Items=new AddressService().List(long.Parse(User.Identity.Name)) })); }
             catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
         }
+        [RequirePermission(Permissions.Addresses)]
         [HttpGet]
         public ActionResult CreateAddress(bool fromCheckout=false) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
             return View("AddressForm").WithFields(CustomerDisplay.Fields(new AddressRequest { RecipientName=((CustomerPrincipal)User).DisplayName, FromCheckout=fromCheckout }));
         }
+        [RequirePermission(Permissions.Addresses)]
         [HttpGet]
         public ActionResult EditAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
@@ -382,6 +409,7 @@ namespace webstie_BanSach.Controllers
                 return View("AddressForm").WithFields(CustomerDisplay.Fields(new AddressRequest { AddressId=a.Id, Version=a.Version, RecipientName=a.Name, PhoneNumber=a.Phone, City=a.City, AddressLine1=a.Line, PostalCode=a.PostalCode, IsDefault=a.IsDefault }));
             } catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is TimeoutException || ex is InvalidOperationException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải địa chỉ lúc này. Vui lòng thử lại."); }
         }
+        [RequirePermission(Permissions.Addresses)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult SaveAddress(AddressRequest request) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
@@ -404,6 +432,7 @@ namespace webstie_BanSach.Controllers
             } catch(AddressException ex) { ModelState.AddModelError("",ex.Message); return View("AddressForm").WithFields(CustomerDisplay.Fields(request)); }
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { ModelState.AddModelError("","Không thể lưu địa chỉ lúc này. Vui lòng thử lại."); return View("AddressForm").WithFields(CustomerDisplay.Fields(request)); }
         }
+        [RequirePermission(Permissions.Addresses)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult SetDefaultAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
@@ -411,6 +440,7 @@ namespace webstie_BanSach.Controllers
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Data.Linq.ChangeConflictException || ex is System.Transactions.TransactionException || ex is TimeoutException || ex is InvalidOperationException) { TraceAddressFailure("set-default",ex); TempData["AddressError"]="Không thể đặt địa chỉ mặc định hoặc địa chỉ không còn tồn tại."; }
             return RedirectToAction("AddressList");
         }
+        [RequirePermission(Permissions.Addresses)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult DeleteAddress(long id) {
             var denied=ProfileAccess("AddressList"); if(denied!=null) return denied;
@@ -429,12 +459,14 @@ namespace webstie_BanSach.Controllers
             ViewBag.ChangePasswordUntil = until > DateTime.UtcNow ? until.ToString("o") : "";
             ViewBag.ChangePasswordServerUtc = DateTime.UtcNow.ToString("o");
         }
+        [RequirePermission(Permissions.Password)]
         [HttpGet]
         public ActionResult ChangePassword() {
             var denied = ProfileAccess("ChangePassword"); if (denied != null) return denied;
             ChangePasswordClock(new ChangePasswordService(), long.Parse(User.Identity.Name));
             return View();
         }
+        [RequirePermission(Permissions.Password)]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> ChangePassword(ChangePasswordViewModel model) {
             var denied = ProfileAccess("ChangePassword"); if (denied != null) return denied;
@@ -468,6 +500,7 @@ namespace webstie_BanSach.Controllers
             }
             ChangePasswordClock(service, id); return View();
         }
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult ChangePasswordSuccess() {
             NoCache(); var until = TempData.Peek("ChangePasswordCompleteUntil");

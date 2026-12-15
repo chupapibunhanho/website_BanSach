@@ -23,11 +23,15 @@ namespace webstie_BanSach.Business.Customer {
             return new ReviewWriteModel {BookId=book.BookId,BookTitle=book.Title,CoverUrl=book.CoverUrl,Authors=string.Join(", ",authors),Existing=review!=null,Hidden=review!=null && (review.IsDeleted || !review.Approved),ExistingRating=review==null?0:review.Rating,ExistingTitle=review==null?null:review.Title,ExistingComment=review==null?null:review.Comment,Eligible=eligible,Ordered=!eligible && orders.Any()};
         }
         public ReviewWriteModel Get(long userId,long bookId) {using(var db=new DatabaseDataContext())return Get(db,userId,bookId);}
-        public void Create(long userId,long bookId,int rating,string title,string comment) {
-            title=(title??"").Trim();comment=(comment??"").Trim();
+        internal static void ValidateInput(int rating, string title, string comment) {
             if(rating<1 || rating>5)throw new InvalidOperationException("Vui lòng chọn từ 1 đến 5 sao.");
             if(title.Length>100)throw new InvalidOperationException("Tiêu đề tối đa 100 ký tự.");
             if(comment.Length==0 || comment.Length>1000)throw new InvalidOperationException("Nhận xét bắt buộc và tối đa 1.000 ký tự.");
+        }
+
+        public void Create(long userId,long bookId,int rating,string title,string comment) {
+            title=(title??"").Trim();comment=(comment??"").Trim();
+            ValidateInput(rating, title, comment);
             using(var tx=new TransactionScope(TransactionScopeOption.Required,new TransactionOptions {IsolationLevel=IsolationLevel.Serializable,Timeout=TimeSpan.FromSeconds(25)})) using(var db=new DatabaseDataContext()) {
                 db.Connection.Open();
                 if(!db.ExecuteQuery<long>("SELECT u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON u.RoleId=r.RoleId WHERE u.UserId={0} AND u.IsActive=1 AND UPPER(r.RoleName)='CUSTOMER'",userId).Any())throw new InvalidOperationException("Tài khoản không còn hợp lệ.");

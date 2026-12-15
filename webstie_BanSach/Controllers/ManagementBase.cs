@@ -20,8 +20,7 @@ namespace webstie_BanSach.Controllers
             return View("Management", model);
         }
 
-        [HttpGet]
-        public JsonResult GetList(AdminQuery filter) => Reply(() => Business.List(filter));
+        protected JsonResult ListCore(AdminQuery filter) => Reply(() => Business.List(filter));
 
         protected JsonResult Reply(System.Func<object> operation)
         {

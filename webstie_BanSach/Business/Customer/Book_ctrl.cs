@@ -224,19 +224,28 @@ namespace webstie_BanSach.Business.Customer
         {
             using (var db = new DatabaseDataContext())
             {
-                var book = db.Books.FirstOrDefault(b => b.BookId == id && b.Active && !b.IsDeleted);
-                if (book == null) return null;
+                var row = (from b in db.Books
+                           where b.BookId == id && b.Active && !b.IsDeleted
+                           let ratings = b.BookReviews.Where(r => !r.IsDeleted && r.Approved && r.Rating > 0)
+                           select new
+                           {
+                               Book = b,
+                               Count = ratings.Count(),
+                               Average = ratings.Average(r => (double?)r.Rating) ?? 0,
+                               Sold = b.OrderItems.Where(i => i.Order.StatusCode == "COMPLETED")
+                                       .Sum(i => (long?)i.Quantity) ?? 0,
+                               Category = db.Categories.Where(c => c.CategoryId == b.CategoryId && !c.IsDeleted)
+                                            .Select(c => c.Name).FirstOrDefault(),
+                               Publisher = db.Publishers.Where(p => p.PublisherId == b.PublisherId && !p.IsDeleted)
+                                             .Select(p => p.PublisherName).FirstOrDefault()
+                           }).FirstOrDefault();
+                if (row == null) return null;
+                row.Book.RatingCount = row.Count;
+                row.Book.AverageRating = row.Average;
+                row.Book.SoldCount = row.Sold;
                 var names = (from ba in db.BookAuthors join a in db.Authors on ba.AuthorId equals a.AuthorId
                              where ba.BookId == id && !a.IsDeleted select a.AuthorName).ToList();
-                var ratings = db.BookReviews.Where(r => r.BookId == id && !r.IsDeleted && r.Approved && r.Rating > 0);
-                book.RatingCount = ratings.Count();
-                book.AverageRating = book.RatingCount > 0 ? ratings.Average(r => (double)r.Rating) : 0;
-                book.SoldCount = (from item in db.OrderItems join order in db.Orders on item.OrderId equals order.OrderId
-                                  where item.BookId == id && order.StatusCode == "COMPLETED"
-                                  select (long?)item.Quantity).Sum() ?? 0;
-                var category = db.Categories.Where(c => c.CategoryId == book.CategoryId && !c.IsDeleted).Select(c => c.Name).FirstOrDefault();
-                var publisher = db.Publishers.Where(p => p.PublisherId == book.PublisherId && !p.IsDeleted).Select(p => p.PublisherName).FirstOrDefault();
-                return new QuickViewModel { Book = book, Authors = string.Join(", ", names), Category = category, Publisher = publisher };
+                return new QuickViewModel { Book = row.Book, Authors = string.Join(", ", names), Category = row.Category, Publisher = row.Publisher };
             }
         }
     }

@@ -51,17 +51,17 @@ namespace webstie_BanSach.Business.Customer
                 var orders=(from o in ordered.Skip((result.Page-1)*6).Take(6) join p in db.PaymentMethods on o.PaymentMethodId equals (int?)p.MethodId into payments from p in payments.DefaultIfEmpty()
                     select new OrderHistoryCard { OrderId=o.OrderId,OrderCode=o.OrderCode,StatusCode=o.StatusCode,PaymentStatusCode=o.PaymentStatusCode,PaymentName=p==null?null:p.MethodName,PaymentCode=p==null?null:p.MethodCode,HasPayment=db.Payments.Any(payment=>payment.OrderId==o.OrderId && (payment.StatusCode!="FAILED" || payment.PaidAtUtc!=null)),CreatedAtUtc=o.CreatedAtUtc,Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,GrandTotal=o.GrandTotal }).ToList();
                 var ids=orders.Select(o=>o.OrderId).ToArray();
-                if(ids.Length>0) {
-                    var markers=string.Join(",",ids.Select((v,i)=>"{"+i+"}"));
-                    var recorded=db.ExecuteQuery<long>("SELECT DISTINCT OrderId FROM dbo.StockMovement WHERE Movement='DEBIT' AND OrderId IN ("+markers+")",ids.Cast<object>().ToArray()).ToList();
-                    foreach(var card in orders) {
-                        card.StatusCode=card.StatusCode.ToUpperInvariant();
-                        card.InventoryRecorded=recorded.Contains(card.OrderId);
-                    }
-                }
                 var items=ids.Length==0 ? new List<OrderHistoryItem>() : (from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty() where o.UserId==userId && ids.Contains(i.OrderId) orderby i.OrderItemId select new OrderHistoryItem {OrderId=i.OrderId,BookId=i.BookId,BookAvailable=b!=null && b.Active && !b.IsDeleted,Title=b==null?null:b.Title,CoverUrl=b==null?null:b.CoverUrl,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList();
                 var bookIds=items.Select(i=>i.BookId).Distinct().ToArray();var reviewed=bookIds.Length==0?new long[0]:db.BookReviews.Where(r=>r.UserId==userId && bookIds.Contains(r.BookId)).Select(r=>r.BookId).Distinct().ToArray();var reviewSet=new HashSet<long>(reviewed);foreach(var item in items)item.Reviewed=reviewSet.Contains(item.BookId);
-                var byOrder=items.ToLookup(i=>i.OrderId); foreach(var order in orders) order.Items=byOrder[order.OrderId].ToList(); result.Orders=orders;
+                var byOrder = items.ToLookup(i => i.OrderId);
+                foreach (var order in orders)
+                {
+                    order.StatusCode = order.StatusCode.ToUpperInvariant();
+                    order.Items = byOrder[order.OrderId].ToList();
+                    order.InventoryRecorded = CheckoutInventory.Matches(order.OrderCode, userId,
+                        order.Items.Select(i => (i.BookId, i.Quantity)));
+                }
+                result.Orders = orders;
             }
             return result;
         }
