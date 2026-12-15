@@ -33,6 +33,17 @@ namespace webstie_BanSach.Business.Customer {
                 if (!CheckoutInventory.Matches(order.OrderCode, userId, items.Select(i => (i.BookId, i.Quantity))))
                     throw new InvalidOperationException("Chưa xác minh được số lượng đã trừ kho. Vui lòng liên hệ cửa hàng.");
 
+                // Count before changing status, while this locked order still consumes a slot.
+                // Keep the redemption for the per-user limit. A failed transition rolls back the release.
+                if (db.CouponRedemptions.Any(r => r.OrderId == orderId) &&
+                    db.ExecuteCommand(@"UPDATE c SET UsedCount=UsedCount-1 FROM dbo.Coupons c
+                        JOIN dbo.CouponRedemptions r ON r.CouponId=c.CouponId
+                        WHERE r.OrderId={0} AND r.UserId={1} AND c.UsedCount>0
+                        AND c.UsedCount >= (SELECT COUNT_BIG(*) FROM dbo.CouponRedemptions x
+                            JOIN dbo.Orders o ON o.OrderId=x.OrderId
+                            WHERE x.CouponId=c.CouponId AND o.StatusCode<>'CANCELLED')", orderId, userId) != 1)
+                    throw new InvalidOperationException("Lượt dùng mã không khớp. Cần đối soát.");
+
                 if (db.ExecuteCommand(@"UPDATE dbo.Orders SET StatusCode='CANCELLED', ShipmentStatusCode='NOT_REQUIRED'
                     WHERE OrderId={0} AND UserId={1} AND StatusCode='PENDING' AND PaymentStatusCode='UNPAID'
                     AND PaymentMethodId={2} AND ShippedAtUtc IS NULL AND DeliveredAtUtc IS NULL AND CompletedAtUtc IS NULL
@@ -48,14 +59,6 @@ namespace webstie_BanSach.Business.Customer {
                     WHERE q.Qty>0 AND b.Stock<=2147483647-q.Qty", orderId);
                 if (restored != items.Select(i => i.BookId).Distinct().Count())
                     throw new InvalidOperationException("Không thể hoàn đủ số lượng sách.");
-
-                // Preserve Cancel's existing policy: release global quota once, keep the user redemption.
-                // On this schema the locked PENDING -> CANCELLED transition is the one-time gate.
-                if (db.CouponRedemptions.Any(r => r.OrderId == orderId) &&
-                    db.ExecuteCommand(@"UPDATE c SET UsedCount=UsedCount-1 FROM dbo.Coupons c
-                        JOIN dbo.CouponRedemptions r ON r.CouponId=c.CouponId
-                        WHERE r.OrderId={0} AND r.UserId={1} AND c.UsedCount>0", orderId, userId) != 1)
-                    throw new InvalidOperationException("Lượt dùng mã không khớp. Cần đối soát.");
 
                 var email=new OrderEmailDetails {OrderCode=order.OrderCode,BuyerName=order.BuyerName,BuyerEmail=order.BuyerEmail,CreatedAtUtc=order.CreatedAtUtc,PaymentMethod=methodName,OrderStatus="Đã hủy",PaymentStatus="Chưa thanh toán",Subtotal=order.Subtotal,Discount=order.DiscountTotal,ShippingFee=order.ShippingFee,Lines=items.Select(i=>new OrderEmailLine {Title=i.Title,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList()};
                 tx.Complete(); return new OrderCancellationResult {Cancelled=true,Email=email};
