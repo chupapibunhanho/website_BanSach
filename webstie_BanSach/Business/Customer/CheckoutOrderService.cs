@@ -90,7 +90,7 @@ namespace webstie_BanSach.Business.Customer
                     voucher=new VoucherService().Validate(db,userId.Value,voucherCode,quote.Subtotal,true);
                     if(!expectedDiscount.HasValue || expectedDiscount.Value!=voucher.Discount) throw new VoucherException("Mức giảm giá đã thay đổi. Vui lòng áp dụng lại mã và xác nhận.");
                 }
-                var methodId = db.PaymentMethods.Where(m => m.MethodCode == "COD")
+                var methodId = db.PaymentMethods.Where(m => m.MethodCode == "COD" && m.IsActive)
                     .Select(m => (int?)m.MethodId).SingleOrDefault();
                 if (!methodId.HasValue) throw new InvalidOperationException("Phương thức COD chưa khả dụng.");
                 var order = new Order { OrderCode = orderCode, UserId = userId, BuyerName = name, BuyerEmail = email,

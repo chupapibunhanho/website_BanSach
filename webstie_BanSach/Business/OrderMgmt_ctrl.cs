@@ -242,7 +242,7 @@ namespace webstie_BanSach.Business
                     result.ErrDesc = "Lấy thông tin đơn hàng thành công";
                     result.Data = new OrderDetailDto
                     {
-                        InventoryRecorded = Shared.OrderLedger.HasDebit(db,order.OrderId),
+                        InventoryRecorded = order.StatusCode != "CANCELLED" && Shared.OrderLedger.Matches(order, items.Select(i => (i.BookId, i.Quantity))),
                         OrderId = order.OrderId,
                         OrderCode = order.OrderCode,
                         UserId = order.UserId,
@@ -343,13 +343,21 @@ namespace webstie_BanSach.Business
                     if ((!reconcileCod && collected != (order.PaymentStatusCode == "PAID")) || (paid.Count > 0 && !collected)
                         || order.PaymentStatusCode == "REFUNDED" || order.PaymentStatusCode == "PENDING")
                         throw new InvalidOperationException("Số tiền hoặc trạng thái thanh toán chưa khớp. Cần đối soát.");
+                    var items = db.OrderItems.Where(i => i.OrderId == orderId)
+                        .Select(i => new { i.BookId, i.Quantity }).ToList();
+                    var lines = items.Select(i => (i.BookId, i.Quantity));
                     if (next == "CANCELLED")
                     {
-                        Shared.OrderLedger.Cancel(db,orderId,previous,reason);
+                        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+                            throw new InvalidOperationException("Vui lòng nhập lý do hủy (tối đa 500 ký tự).");
+                        if (collected || order.PaymentStatusCode != "UNPAID")
+                            throw new InvalidOperationException("Cần đối soát và ghi nhận yêu cầu hoàn tiền trước khi hủy.");
+                        AdminAudit.RecordCancellation(orderId, previous, reason.Trim());
+                        Shared.OrderLedger.Cancel(db, order, order.UserId.GetValueOrDefault(), lines);
                     }
                     else
                     {
-                        if (!Shared.OrderLedger.HasDebit(db,orderId))
+                        if (!Shared.OrderLedger.Matches(order, lines))
                             throw new InvalidOperationException("Đơn cũ chưa có bằng chứng trừ kho. Cần đối soát.");
                         if (!collected && (!cod || order.PaymentStatusCode != "UNPAID" || next == "COMPLETED"))
                             throw new InvalidOperationException("Chưa có chứng từ thanh toán đủ tiền.");

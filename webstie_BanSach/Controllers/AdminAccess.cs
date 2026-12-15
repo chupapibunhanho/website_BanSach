@@ -50,7 +50,11 @@ namespace webstie_BanSach.Controllers
             if (http.Request.HttpMethod == "POST")
             {
                 try { AntiForgery.Validate(); }
-                catch (HttpAntiForgeryException) { http.Response.TrySkipIisCustomErrors = true; ctx.Result = new HttpStatusCodeResult(400); }
+                catch (HttpAntiForgeryException) { http.Response.TrySkipIisCustomErrors = true; ctx.Result = new HttpStatusCodeResult(400); return; }
+                if (!ctx.ActionDescriptor.ActionName.StartsWith("Get") && !AdminAudit.Available)
+                    ctx.Result = new JsonResult {
+                        Data = new FunctResult<object> { ErrCode = (int)EnumErrCode.InternalServerError, ErrDesc = AdminAudit.Unavailable }
+                    };
             }
         }
 

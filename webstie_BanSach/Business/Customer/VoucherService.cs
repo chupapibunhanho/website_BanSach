@@ -48,7 +48,7 @@ namespace webstie_BanSach.Business.Customer
             var coupon = db.Coupons.Where(c => c.Code == code).Select(c => new {
                 c.CouponId, c.Code, c.Type, c.Value, c.IsActive, c.MaxUses, c.UsedCount,
                 UsedByCustomer = c.CouponRedemptions.Any(r => r.UserId == userId),
-                LiveUses = c.CouponRedemptions.Count(r => r.Order.StatusCode != "CANCELLED")
+                LiveUses = c.CouponRedemptions.Count(r => !r.ReleasedAt.HasValue && r.Order.StatusCode != "CANCELLED")
             }).SingleOrDefault();
             if(coupon==null) throw new VoucherException("Mã giảm giá không hợp lệ.");
             EnsureEligible(coupon.IsActive, coupon.UsedByCustomer, coupon.UsedCount, coupon.LiveUses, coupon.MaxUses);
@@ -58,7 +58,7 @@ namespace webstie_BanSach.Business.Customer
             using(var db=new DatabaseDataContext()) {
                 var cards = db.Coupons.Where(c => c.IsActive).Select(c => new VoucherCard {
                     Code = c.Code, Type = c.Type, Value = c.Value, IsActive = c.IsActive,
-                    ValidUsage = c.UsedCount >= c.CouponRedemptions.Count(r => r.Order.StatusCode != "CANCELLED"),
+                    ValidUsage = c.UsedCount >= c.CouponRedemptions.Count(r => !r.ReleasedAt.HasValue && r.Order.StatusCode != "CANCELLED"),
                     Remaining = c.MaxUses - c.UsedCount
                 }).ToList();
                 var history=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId join o in db.Orders on r.OrderId equals o.OrderId

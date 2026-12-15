@@ -30,35 +30,7 @@ namespace webstie_BanSach.Business.Customer {
 
                 var items = db.OrderItems.Where(i => i.OrderId == orderId)
                     .Select(i => new { i.BookId, i.Quantity, i.UnitPrice, i.Book.Title }).ToList();
-                if (!CheckoutInventory.Matches(order.OrderCode, userId, items.Select(i => (i.BookId, i.Quantity))))
-                    throw new InvalidOperationException("Chưa xác minh được số lượng đã trừ kho. Vui lòng liên hệ cửa hàng.");
-
-                // Count before changing status, while this locked order still consumes a slot.
-                // Keep the redemption for the per-user limit. A failed transition rolls back the release.
-                if (db.CouponRedemptions.Any(r => r.OrderId == orderId) &&
-                    db.ExecuteCommand(@"UPDATE c SET UsedCount=UsedCount-1 FROM dbo.Coupons c
-                        JOIN dbo.CouponRedemptions r ON r.CouponId=c.CouponId
-                        WHERE r.OrderId={0} AND r.UserId={1} AND c.UsedCount>0
-                        AND c.UsedCount >= (SELECT COUNT_BIG(*) FROM dbo.CouponRedemptions x
-                            JOIN dbo.Orders o ON o.OrderId=x.OrderId
-                            WHERE x.CouponId=c.CouponId AND o.StatusCode<>'CANCELLED')", orderId, userId) != 1)
-                    throw new InvalidOperationException("Lượt dùng mã không khớp. Cần đối soát.");
-
-                if (db.ExecuteCommand(@"UPDATE dbo.Orders SET StatusCode='CANCELLED', ShipmentStatusCode='NOT_REQUIRED'
-                    WHERE OrderId={0} AND UserId={1} AND StatusCode='PENDING' AND PaymentStatusCode='UNPAID'
-                    AND PaymentMethodId={2} AND ShippedAtUtc IS NULL AND DeliveredAtUtc IS NULL AND CompletedAtUtc IS NULL
-                    AND (ShipmentStatusCode IS NULL OR ShipmentStatusCode IN ('PENDING','NOT_REQUIRED'))",
-                    orderId, userId, order.PaymentMethodId.Value) != 1)
-                    throw new InvalidOperationException("Đơn đã thay đổi hoặc đã bàn giao.");
-
-                int restored = db.ExecuteCommand(@"UPDATE b SET Stock=b.Stock+q.Qty, UpdatedAtUtc=SYSUTCDATETIME()
-                    FROM dbo.Books b JOIN (
-                        SELECT BookId, SUM(CONVERT(bigint,Quantity)) Qty FROM dbo.OrderItems
-                        WHERE OrderId={0} GROUP BY BookId
-                    ) q ON q.BookId=b.BookId
-                    WHERE q.Qty>0 AND b.Stock<=2147483647-q.Qty", orderId);
-                if (restored != items.Select(i => i.BookId).Distinct().Count())
-                    throw new InvalidOperationException("Không thể hoàn đủ số lượng sách.");
+                Shared.OrderLedger.Cancel(db, order, userId, items.Select(i => (i.BookId, i.Quantity)));
 
                 var email=new OrderEmailDetails {OrderCode=order.OrderCode,BuyerName=order.BuyerName,BuyerEmail=order.BuyerEmail,CreatedAtUtc=order.CreatedAtUtc,PaymentMethod=methodName,OrderStatus="Đã hủy",PaymentStatus="Chưa thanh toán",Subtotal=order.Subtotal,Discount=order.DiscountTotal,ShippingFee=order.ShippingFee,Lines=items.Select(i=>new OrderEmailLine {Title=i.Title,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList()};
                 tx.Complete(); return new OrderCancellationResult {Cancelled=true,Email=email};
