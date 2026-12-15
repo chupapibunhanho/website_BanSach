@@ -8,7 +8,7 @@ namespace webstie_BanSach.Business.Customer
     public sealed class VoucherException : InvalidOperationException { public VoucherException(string message) : base(message) { } }
     public sealed class VoucherSelection { public long UserId; public string Code; }
     public sealed class VoucherPanelModel { public bool Checkout; public string Code; public string Token; public decimal Subtotal; public decimal Discount; }
-    public sealed class VoucherQuote { public long CouponId; public string Code; public string Type; public decimal Value; public decimal Discount; }
+    public sealed class VoucherQuote { internal int UsedCountBefore; public long CouponId; public string Code; public string Type; public decimal Value; public decimal Discount; }
     public sealed class VoucherCard {
         public string Code { get; set; } public string Type { get; set; } public decimal Value { get; set; } public bool IsActive { get; set; }
         public int? Remaining { get; set; } public bool Used { get; set; } public DateTime? RedeemedAtUtc { get; set; }
@@ -43,7 +43,7 @@ namespace webstie_BanSach.Business.Customer
             if(!coupon.IsActive) throw new VoucherException("Mã giảm giá không còn hoạt động.");
             if(db.CouponRedemptions.Any(r=>r.CouponId==coupon.CouponId && r.UserId==userId)) throw new VoucherException("Bạn đã sử dụng mã giảm giá này.");
             if(coupon.UsedCount<0 || (coupon.MaxUses.HasValue && coupon.UsedCount>=coupon.MaxUses.Value)) throw new VoucherException("Mã giảm giá đã hết lượt sử dụng.");
-            return new VoucherQuote {CouponId=coupon.CouponId,Code=coupon.Code,Type=coupon.Type,Value=coupon.Value,Discount=Calculate(coupon.Type,coupon.Value,subtotal)};
+            return new VoucherQuote {UsedCountBefore=coupon.UsedCount,CouponId=coupon.CouponId,Code=coupon.Code,Type=coupon.Type,Value=coupon.Value,Discount=Calculate(coupon.Type,coupon.Value,subtotal)};
         }
         public IList<VoucherCard> List(long userId,decimal subtotal) {
             using(var db=new DatabaseDataContext()) {
