@@ -546,7 +546,7 @@ namespace webstie_BanSach.Controllers
             };
             Response.Cookies.Add(cookie);
         }
-        private static bool ValidEmail(string value) { try { var email = new MailAddress(value); return string.Equals(email.Address, value, StringComparison.OrdinalIgnoreCase); } catch (Exception ex) when (ex is FormatException || ex is ArgumentException) { return false; } }
+        internal static bool ValidEmail(string value) { try { var email = new MailAddress(value); return string.Equals(email.Address, value, StringComparison.OrdinalIgnoreCase); } catch (Exception ex) when (ex is FormatException || ex is ArgumentException) { return false; } }
         private void NoCache() { Response.Cache.SetCacheability(HttpCacheability.NoCache); Response.Cache.SetNoStore(); }
     }
 }
