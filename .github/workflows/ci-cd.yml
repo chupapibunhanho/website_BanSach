@@ -1,0 +1,68 @@
+name: WebBanSach CI/CD
+
+on:
+  push:
+    branches: [main, trantung, 'feature/**']
+  pull_request:
+    branches: [main, trantung]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  ci:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check toolchain and restore NuGet packages
+        run: ./.github/pipeline.ps1 Restore
+      - name: Build Release and compile Razor views
+        id: build
+        run: ./.github/pipeline.ps1 Build
+      - name: Discover and run xUnit tests
+        run: ./.github/pipeline.ps1 Test
+      - name: Report build and test results
+        if: always()
+        env:
+          BUILD_STATUS: ${{ steps.build.outcome }}
+        run: ./.github/pipeline.ps1 Summary
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-tests-${{ github.sha }}
+          path: ${{ runner.temp }}/TestResults/unit.trx
+          retention-days: 10
+          if-no-files-found: warn
+
+  delivery:
+    needs: ci
+    if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check toolchain and restore NuGet packages
+        run: ./.github/pipeline.ps1 Restore
+      - name: Publish and verify website
+        run: ./.github/pipeline.ps1 Publish
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WebBanSach-${{ github.sha }}
+          path: ${{ runner.temp }}/website/
+          retention-days: 10
+          if-no-files-found: error
