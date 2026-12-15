@@ -202,6 +202,10 @@
     <Compile Include="Controllers\CartController.cs" />
     <Compile Include="Controllers\CheckoutController.cs" />
     <Compile Include="Security\CustomerAuthentication.cs" />
+    <Compile Include="Security\Rbac\Permissions.cs" />
+    <Compile Include="Security\Rbac\PermissionService.cs" />
+    <Compile Include="Security\Rbac\RequirePermissionAttribute.cs" />
+    <Compile Include="Business\Customer\OwnedResourceNotFoundException.cs" />
     <Compile Include="Security\PasswordHash.cs" />
     <Compile Include="Security\PasswordPolicy.cs" />
     <Compile Include="Infrastructure\EmailService.cs" />

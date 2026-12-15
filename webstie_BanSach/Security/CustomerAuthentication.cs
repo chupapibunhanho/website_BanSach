@@ -16,8 +16,10 @@ namespace webstie_BanSach.Security
 {
     public sealed class CustomerPrincipal : GenericPrincipal
     {
+        public long UserId { get; }
+        public string RoleName { get; }
         public string DisplayName { get; private set; }
-        public CustomerPrincipal(long id, string name, string role) : base(new GenericIdentity(id.ToString(), "Forms"), new[] { role }) { DisplayName = name; }
+        public CustomerPrincipal(long id, string name, string role) : base(new GenericIdentity(id.ToString(), "Forms"), new[] { role }) { UserId = id; RoleName = role; DisplayName = name; }
     }
 
     public static class AuthSessions
@@ -76,6 +78,7 @@ namespace webstie_BanSach.Security
             if (cookie != null) { try { var ticket = FormsAuthentication.Decrypt(cookie.Value); if (ticket != null && !string.IsNullOrEmpty(ticket.UserData)) HttpRuntime.Cache.Remove(SessionPrefix + ticket.UserData); } catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is System.Security.Cryptography.CryptographicException || ex is HttpException) { } }
             FormsAuthentication.SignOut();
         }
+        internal static void Invalidate(string nonce) { HttpRuntime.Cache.Remove(SessionPrefix + nonce); }
         public static bool Valid(string nonce, long id) { var state = HttpRuntime.Cache[SessionPrefix + (nonce ?? "")] as AuthState; return state != null && state.UserId == id; }
         public static bool ValidAccount(string nonce, long id, string password, string roleName) { var state = HttpRuntime.Cache[SessionPrefix + (nonce ?? "")] as AuthState; return state != null && state.UserId == id && string.Equals(state.RoleName, roleName, StringComparison.OrdinalIgnoreCase) && FixedTimeEquals(state.PasswordDigest, PasswordDigest(password)); }
     }
@@ -98,8 +101,10 @@ namespace webstie_BanSach.Security
                             context.HttpContext.Items["home_db_queries"] = ((int?)(context.HttpContext.Items["home_db_queries"]) ?? 0) + 1;
                             context.HttpContext.Response.AppendHeader("Server-Timing", "auth_sql;dur=" + authWatch.Elapsed.TotalMilliseconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
 #endif
-                            if (user != null && AuthSessions.ValidAccount(ticket.UserData, id, user.Password, user.RoleName) && (string.Equals(user.RoleName, "ADMIN", StringComparison.OrdinalIgnoreCase) || string.Equals(user.RoleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase)))
+                            if (user != null && AuthSessions.ValidAccount(ticket.UserData, id, user.Password, user.RoleName) && Rbac.RolePermissions.Known(user.RoleName))
                                 principal = new CustomerPrincipal(user.UserId, user.FullName, user.RoleName.ToUpperInvariant());
+                            else
+                                AuthSessions.Invalidate(ticket.UserData);
                         }
                     }
                 } catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is System.Security.Cryptography.CryptographicException || ex is HttpException || ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException) { }

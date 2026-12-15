@@ -26,8 +26,7 @@ namespace webstie_BanSach.Business.Customer
                                 IsActive = u.IsActive, RoleName = r.RoleName }).FirstOrDefault();
                 if (!PasswordHash.Verify(user == null ? "" : user.Password, password) || user == null || !user.IsActive)
                     return null;
-                return string.Equals(user.RoleName, "ADMIN", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(user.RoleName, "CUSTOMER", StringComparison.OrdinalIgnoreCase) ? user : null;
+                return Security.Rbac.RolePermissions.Known(user.RoleName) ? user : null;
             }
         }
 

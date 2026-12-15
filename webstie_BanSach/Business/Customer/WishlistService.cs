@@ -40,7 +40,7 @@ namespace webstie_BanSach.Business.Customer {
             if(ids==null || ids.Length==0 || ids.Length>100 || ids.Any(x=>x<=0)) throw new InvalidOperationException("Danh sách sách không hợp lệ.");
             ids=ids.Distinct().ToArray(); using(var tx=Transaction()) using(var db=createContext()) {
                 LockUser(db,userId); var items=db.Favorites.Where(x=>x.UserId==userId && ids.Contains(x.BookId)).ToList();
-                if(items.Count!=ids.Length) throw new InvalidOperationException("Danh sách yêu thích đã thay đổi. Vui lòng tải lại.");
+                if(items.Count!=ids.Length) throw new OwnedResourceNotFoundException();
                 db.Favorites.DeleteAllOnSubmit(items); db.SubmitChanges(); tx.Complete();
             }
         }

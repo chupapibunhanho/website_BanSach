@@ -1,4 +1,5 @@
-﻿using System.Web.Mvc;
+﻿using webstie_BanSach.Security.Rbac;
+using System.Web.Mvc;
 using webstie_BanSach.Business;
 
 namespace webstie_BanSach.Controllers
@@ -8,11 +9,14 @@ namespace webstie_BanSach.Controllers
     {
         private readonly Dashboard_ctrl _biz = new Dashboard_ctrl();
 
+        [RequirePermission(Permissions.Dashboard)]
+        [HttpGet]
         public ActionResult Dashboard()
         {
             return View();
         }
 
+        [RequirePermission(Permissions.Dashboard)]
         [HttpPost]
         public JsonResult GetDashboard(string range = "30", string days = null, string keyword = null,
             string status = null, int page = 1, int stockPage = 1, string section = null)

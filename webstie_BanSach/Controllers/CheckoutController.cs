@@ -1,4 +1,5 @@
-﻿using System.Transactions;
+﻿using webstie_BanSach.Security.Rbac;
+using System.Transactions;
 using webstie_BanSach.Infrastructure;
 using System;
 using System.Linq;
@@ -67,6 +68,7 @@ namespace webstie_BanSach.Controllers
                 expiresUtc = status.CodeExpiresUtc > status.ServerUtc ? status.CodeExpiresUtc.ToString("o") : null,
                 pending = status.Pending, verified = status.Verified, issue = status.Issue, limitReached = status.LimitReached };
         }
+        [GuestOnly]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult BeginLogin(string token, string name, string email, string phone, string city, string ward, string address) {
             var f = Flow;
@@ -80,19 +82,21 @@ namespace webstie_BanSach.Controllers
             Session["checkout-login-intent"] = true;
             return RedirectToAction("Login", "Account", new { returnUrl = Url.Action("Index", "Checkout") });
         }
+        [RequirePermission(Permissions.Checkout, AllowGuest = true)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult BuyNow(long bookId, int quantity) {
             if (!ModelState.IsValid) return new HttpStatusCodeResult(400);
             try { Create(quotes.BuyNow(bookId, quantity)); return Json(new { redirect = Url.Action("Index") }); }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
+        [RequirePermission(Permissions.Checkout, Permissions.Cart)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult FromCart(long[] ids, string confirmedVoucher) {
             if (!CustomerId.HasValue) { Response.SuppressFormsAuthenticationRedirect = true; return new HttpStatusCodeResult(401); }
             if (!ModelState.IsValid) return new HttpStatusCodeResult(400);
             try {
                 var f=Create(quotes.Cart(CustomerId.Value, ids)); var selected=Session["cart-voucher"] as VoucherSelection;
-                if(selected!=null && selected.UserId==CustomerId.Value && !string.IsNullOrEmpty(confirmedVoucher) && string.Equals(selected.Code,confirmedVoucher,StringComparison.OrdinalIgnoreCase)) {
+                if(PermissionService.Default.Can(User, Permissions.VoucherUse) && selected!=null && selected.UserId==CustomerId.Value && !string.IsNullOrEmpty(confirmedVoucher) && string.Equals(selected.Code,confirmedVoucher,StringComparison.OrdinalIgnoreCase)) {
                     try { var voucher=new VoucherService().Validate(CustomerId.Value,selected.Code,f.Quote.Subtotal); f.VoucherCode=voucher.Code; f.VoucherDiscount=voucher.Discount; }
                     catch(VoucherException ex) { Session.Remove("cart-voucher"); TempData["CheckoutNotice"]=ex.Message+" Vui lòng chọn lại mã."; }
                 }
@@ -100,9 +104,11 @@ namespace webstie_BanSach.Controllers
             }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
+        [RequirePermission(Permissions.Checkout, AllowGuest = true)]
         [HttpGet] public ActionResult Index() {
             var f = Flow; if (f == null) return View("Expired"); if (f.OrderId.HasValue) return RedirectToAction("Success");
             if(f.UserId.HasValue && !string.IsNullOrEmpty(f.VoucherCode)) {
+                if (!PermissionService.Default.Can(User, Permissions.VoucherUse)) return new HttpStatusCodeResult(403);
                 try { Checkout_ctrl.VerifyCurrentQuote(f, quotes); var voucher=new VoucherService().Validate(f.UserId.Value,f.VoucherCode,f.Quote.Subtotal); f.VoucherDiscount=voucher.Discount; }
                 catch(InvalidOperationException ex) { f.VoucherCode=null; f.VoucherDiscount=0; Session.Remove("cart-voucher"); TempData["CheckoutNotice"]=ex is VoucherException?ex.Message:"Sản phẩm đã thay đổi. Vui lòng kiểm tra lại trước khi áp dụng mã."; }
             }
@@ -116,6 +122,7 @@ namespace webstie_BanSach.Controllers
             return View().WithFields(CustomerDisplay.Fields(f));
         }
 
+        [RequirePermission(Permissions.Checkout, Permissions.VoucherRead, Permissions.VoucherUse)]
         [HttpPost,ValidateAntiForgeryToken]
         public ActionResult Voucher(string token,string operation,string code) {
             var f=Flow; if(f==null || !f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token,token)) { Response.SuppressFormsAuthenticationRedirect=true; return new HttpStatusCodeResult(401); }
@@ -133,6 +140,7 @@ namespace webstie_BanSach.Controllers
             } catch(VoucherException ex) { if(operation=="preview"){f.VoucherCode=null;f.VoucherDiscount=0;}return Error(ex.Message); }
             catch(InvalidOperationException) { if(operation=="preview"){f.VoucherCode=null;f.VoucherDiscount=0;}return Error("Sản phẩm đã thay đổi. Vui lòng mở lại thanh toán."); }
         }
+        [GuestOnly]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> CheckEmail(string token, string email, long version = 0) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
@@ -148,6 +156,7 @@ namespace webstie_BanSach.Controllers
             var registered = Checkout_ctrl.RegisteredAccount(normalized);
             return Json(OtpResponse(await f.Verification.StatusAsync(normalized), registered));
         }
+        [GuestOnly]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> SendCode(string token, string email, string name) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
@@ -160,6 +169,7 @@ namespace webstie_BanSach.Controllers
             f.Email = normalized;
             return Json(OtpResponse(await f.Verification.StatusAsync(normalized), false, "Mã xác thực đã được gửi."));
         }
+        [GuestOnly]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> VerifyCode(string token, string email, string code, string issue) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
@@ -173,12 +183,14 @@ namespace webstie_BanSach.Controllers
             if (Checkout_ctrl.RegisteredAccount(normalized)) { var state = await f.Verification.StatusAsync(normalized); await f.Verification.InvalidateAsync(normalized, state.Issue); return Error("Email này đã được đăng ký, vui lòng đăng nhập."); }
             return Json(OtpResponse(await f.Verification.StatusAsync(normalized), false, "Email đã xác thực thành công."));
         }
+        [GuestOnly]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> InvalidateEmail(string token, string email, string issue) {
             var f = Flow; if (f == null || f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token, token)) return new HttpStatusCodeResult(400);
             await f.Verification.InvalidateAsync(email, issue);
             return Json(new { success = true });
         }
+        [RequirePermission(Permissions.Checkout, AllowGuest = true)]
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<ActionResult> Place(string token, string name, string email, string phone, string city, string ward, string address, long? selectedAddressId, string selectedAddressVersion, bool addressConfirmed = false) {
             var f = Flow; if (f == null) return View("Expired");
@@ -188,6 +200,8 @@ namespace webstie_BanSach.Controllers
             city = (city ?? "").Trim(); ward = (ward ?? "").Trim(); address = (address ?? "").Trim();
             f.Name = name; f.Email = email; f.Phone = phone; f.City = city; f.Ward = ward; f.Address = address;
             if(!f.UserId.HasValue && selectedAddressId.HasValue) return new HttpStatusCodeResult(400);
+            if (!string.IsNullOrEmpty(f.VoucherCode) && !PermissionService.Default.Can(User, Permissions.VoucherUse)) return new HttpStatusCodeResult(403);
+            if (selectedAddressId.HasValue && !PermissionService.Default.Can(User, Permissions.Addresses)) return new HttpStatusCodeResult(403);
             if(selectedAddressId.HasValue && !addressConfirmed) ModelState.AddModelError("", "Vui lòng xác nhận địa chỉ đã gồm phường hoặc xã trước khi đặt hàng.");
             f.SelectedAddressId=selectedAddressId; f.SelectedAddressVersion=selectedAddressVersion;
             var joined = address + (selectedAddressId.HasValue ? "" : ", " + ward) + ", " + city;
@@ -241,12 +255,14 @@ namespace webstie_BanSach.Controllers
             }
             catch (System.Data.SqlClient.SqlException) { ModelState.AddModelError("", "Không thể hoàn tất đơn hàng. Vui lòng kiểm tra lại và thử lại."); return View("Index").WithFields(CustomerDisplay.Fields(f)); }
         }
+        [RequirePermission(Permissions.Checkout, Permissions.Addresses)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult AddAddressFromCheckout(string token, string name, string phone, string city, string ward, string address) {
             var f=Flow; if(f==null || !f.UserId.HasValue || !AuthSessions.FixedTimeEquals(f.Token,token)) return View("Expired");
             f.Name=name; f.Phone=phone; f.City=city; f.Ward=ward; f.Address=address; f.SelectedAddressId=null; f.SelectedAddressVersion=null;
             return RedirectToAction("CreateAddress","Account",new { fromCheckout=true });
         }
+        [RequirePermission(Permissions.Checkout, AllowGuest = true)]
         [HttpGet] public ActionResult Success() { var f = Flow; if (f == null || !f.OrderId.HasValue) return View("Expired"); return View().WithFields(CustomerDisplay.Fields(f)); }
         private ActionResult Error(string message) { Response.StatusCode = 400; Response.TrySkipIisCustomErrors = true; return Json(new { message }); }
         protected override void OnException(ExceptionContext context) {

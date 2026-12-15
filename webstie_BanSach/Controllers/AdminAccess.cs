@@ -11,6 +11,7 @@ namespace webstie_BanSach.Controllers
     // Keep existing bookmarks working.
     public class AccountManagementController : Controller
     {
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Login() => RedirectToAction("Login", "Account");
     }
@@ -44,12 +45,12 @@ namespace webstie_BanSach.Controllers
                 else ctx.Result = new RedirectResult(new UrlHelper(ctx.RequestContext).Action("Login", "Account"));
                 return;
             }
-            http.Session["AdminId"] = long.Parse(admin.Identity.Name);
+            http.Session["AdminId"] = admin.UserId;
             http.Session["AdminName"] = admin.DisplayName;
             if (http.Request.HttpMethod == "POST")
             {
                 try { AntiForgery.Validate(); }
-                catch (HttpAntiForgeryException) { ctx.Result = new HttpStatusCodeResult(400); }
+                catch (HttpAntiForgeryException) { http.Response.TrySkipIisCustomErrors = true; ctx.Result = new HttpStatusCodeResult(400); }
             }
         }
 

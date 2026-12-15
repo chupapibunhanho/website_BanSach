@@ -1,4 +1,5 @@
-﻿using System;
+﻿using webstie_BanSach.Security.Rbac;
+using System;
 using System.Linq;
 using System.Data.SqlClient;
 using System.Transactions;
@@ -30,10 +31,14 @@ namespace webstie_BanSach.Controllers
             else context.Result = new HttpStatusCodeResult(signedIn ? 403 : 401);
         }
 
+        [RequirePermission(Permissions.Cart)]
         [HttpGet] public ActionResult Index() { var selected=Session["cart-voucher"] as VoucherSelection; ViewBag.CartVoucherCode=selected!=null && selected.UserId==CurrentId ? selected.Code : ""; return View().WithFields(new ViewDataDictionary { { "Lines", service.Get(CurrentId)?.Select(row => (Id: row.Id, Quantity: row.Quantity, BookId: row.BookId, Price: row.Price, Stock: row.Stock, Authors: row.Authors, Title: row.Title, CoverUrl: row.CoverUrl, Available: row.Available)).ToList() } }); }
+        [RequirePermission(Permissions.Cart, JsonOnly = true)]
         [HttpGet] public ActionResult Summary() { return Json(new { count = service.Count(CurrentId) }, JsonRequestBehavior.AllowGet); }
+        [RequirePermission(Permissions.Cart, JsonOnly = true)]
         [HttpGet] public ActionResult Items() { return Json(new { lines = service.Get(CurrentId) }, JsonRequestBehavior.AllowGet); }
 
+        [RequirePermission(Permissions.Cart)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Add(long bookId, int quantity)
         {
@@ -44,6 +49,7 @@ namespace webstie_BanSach.Controllers
                 return Json(new { success = true, count = lines.Sum(x => (long)x.Quantity), line = lines.First(x => x.BookId == bookId), added = quantity });
             } catch (InvalidOperationException e) { return Error(e.Message); }
         }
+        [RequirePermission(Permissions.Cart)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Update(long itemId, int quantity)
         {
@@ -51,6 +57,7 @@ namespace webstie_BanSach.Controllers
             try { service.Update(CurrentId, itemId, quantity); return Snapshot(); }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
+        [RequirePermission(Permissions.Cart)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Remove(long[] ids)
         {
@@ -58,6 +65,7 @@ namespace webstie_BanSach.Controllers
             try { service.Remove(CurrentId, ids); return Snapshot(); }
             catch (InvalidOperationException e) { return Error(e.Message); }
         }
+        [RequirePermission(Permissions.Cart)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult ValidateSelection(long[] ids)
         {
@@ -65,10 +73,12 @@ namespace webstie_BanSach.Controllers
                 return Error("Danh sách sản phẩm không hợp lệ.");
             ids = ids.Distinct().ToArray();
             var lines = service.Get(CurrentId).Where(x => ids.Contains(x.Id)).ToList();
-            if (lines.Count != ids.Length || lines.Any(x => !x.Available || x.Quantity <= 0 || x.Quantity > x.Stock))
+            if (lines.Count != ids.Length) throw new OwnedResourceNotFoundException();
+            if (lines.Any(x => !x.Available || x.Quantity <= 0 || x.Quantity > x.Stock))
                 return Error("Một số sản phẩm không còn hợp lệ. Vui lòng kiểm tra lại giỏ hàng.");
             return Json(new { success = true, lines, subtotal = lines.Sum(x => x.Price * x.Quantity), message = "Chức năng thanh toán chưa khả dụng." });
         }
+        [RequirePermission(Permissions.Cart, Permissions.VoucherRead, Permissions.VoucherUse)]
         [HttpPost, ValidateAntiForgeryToken]
         public ActionResult Voucher(string operation, long[] ids, string code) {
             if(!ModelState.IsValid) return Error("Dữ liệu không hợp lệ.");

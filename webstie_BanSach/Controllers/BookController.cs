@@ -1,6 +1,7 @@
 ﻿using System.Linq;
 using System;
 using System.Web.Mvc;
+using webstie_BanSach.Security.Rbac;
 using webstie_BanSach.Business.Customer;
 using webstie_BanSach.Security;
 
@@ -8,6 +9,7 @@ namespace webstie_BanSach.Controllers
 {
     public class BookController : Controller
     {
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Index(int? categoryId, int page = 1, string q = null, int? authorId = null, int? publisherId = null,
             decimal? minPrice = null, decimal? maxPrice = null, int? minRating = null, string stock = null, string sort = null)
@@ -23,6 +25,7 @@ namespace webstie_BanSach.Controllers
             catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "filter") { return new HttpStatusCodeResult(400); }
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult StockLevels(string ids)
         {
@@ -38,16 +41,16 @@ namespace webstie_BanSach.Controllers
                 JsonRequestBehavior.AllowGet);
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Search(string q) => Json(Book_ctrl.Search(q, Url.Content), JsonRequestBehavior.AllowGet);
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Details(long id)
         {
-            long customerId;
             var customer = User as CustomerPrincipal;
-            long? current = customer != null && customer.Identity.IsAuthenticated && customer.IsInRole("CUSTOMER") &&
-                long.TryParse(customer.Identity.Name, out customerId) ? (long?)customerId : null;
+            long? current = PermissionService.Default.Can(customer, Permissions.Review) ? (long?)customer.UserId : null;
             Response.Cache.SetNoStore();
             var data = Book_ctrl.Details(id, current, out var state);
             if (data == null) return HttpNotFound();
@@ -59,6 +62,7 @@ namespace webstie_BanSach.Controllers
             return View().WithFields(CustomerDisplay.Fields(data));
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Reviews(long id, int? rating = null, string sort = "newest", int page = 1)
         {
@@ -68,6 +72,7 @@ namespace webstie_BanSach.Controllers
             return PartialView("_Reviews").WithFields(CustomerDisplay.Fields(data));
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult Recent(string ids)
         {
@@ -75,6 +80,7 @@ namespace webstie_BanSach.Controllers
             return PartialView("_BookSuggestions").WithFields(new ViewDataDictionary { { "Books", Book_ctrl.Recent(ids).Select(b => CustomerDisplay.Fields(b)).ToList() } });
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public ActionResult QuickView(long id)
         {

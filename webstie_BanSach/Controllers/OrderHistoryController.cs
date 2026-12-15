@@ -1,4 +1,5 @@
-﻿using webstie_BanSach.Infrastructure;
+﻿using webstie_BanSach.Security.Rbac;
+using webstie_BanSach.Infrastructure;
 using System;
 using System.Web;
 using System.Web.Mvc;
@@ -15,17 +16,20 @@ namespace webstie_BanSach.Controllers {
             Response.SuppressFormsAuthenticationRedirect=true; Response.TrySkipIisCustomErrors=true;
             context.Result=!signed ? (ActionResult)RedirectToAction("Login","Account",new {returnUrl=Url.Action("Index","OrderHistory")}) : new HttpStatusCodeResult(403);
         }
+        [RequirePermission(Permissions.OrdersRead)]
         [HttpGet] public ActionResult Index(string q, string status, string period, string sort, int page=1) {
             if(!ModelState.IsValid) return new HttpStatusCodeResult(400);
             try { return View().WithFields(CustomerDisplay.Fields(new OrderHistoryService().Get(long.Parse(User.Identity.Name),q,status,period,sort,page))); }
             catch(ArgumentException e) { Response.StatusCode=400; Response.TrySkipIisCustomErrors=true; return Content(e.Message); }
             catch(Exception e) when(e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) { Response.StatusCode=503; Response.TrySkipIisCustomErrors=true; return Content("Không thể tải lịch sử đơn hàng lúc này. Vui lòng thử lại."); }
         }
+        [RequirePermission(Permissions.OrdersRead)]
         [HttpGet] public ActionResult Details(long? id) {
             if(!ModelState.IsValid || !id.HasValue || id.Value<=0) return HttpNotFound();
             try { var model=new OrderDetailService().Get(long.Parse(User.Identity.Name),id.Value); return model==null ? (ActionResult)HttpNotFound() : View().WithFields(CustomerDisplay.Fields(model)); }
             catch(Exception e) when(e is System.Data.SqlClient.SqlException || e is InvalidOperationException || e is TimeoutException) { Response.StatusCode=503;Response.TrySkipIisCustomErrors=true;return Content("Không thể tải chi tiết đơn hàng lúc này. Vui lòng thử lại."); }
         }
+        [RequirePermission(Permissions.Reorder, Permissions.Cart)]
         [HttpPost,ValidateAntiForgeryToken] public ActionResult Reorder(long? id,long[] books) {
             if(!ModelState.IsValid || !id.HasValue || id.Value<=0) return new HttpStatusCodeResult(400);
             try {TempData["ReorderResults"]=new OrderDetailService().Reorder(long.Parse(User.Identity.Name),id.Value,books);}
@@ -33,6 +37,7 @@ namespace webstie_BanSach.Controllers {
             catch(Exception ex) when(ex is System.Data.SqlClient.SqlException || ex is System.Transactions.TransactionException || ex is TimeoutException) {TempData["ReorderError"]="Không thể hoàn tất thao tác. Vui lòng kiểm tra giỏ hàng trước khi thử lại.";}
             return RedirectToAction("Details",new {id});
         }
+        [RequirePermission(Permissions.Cancel)]
         [HttpPost,ValidateAntiForgeryToken] public async Task<ActionResult> Cancel(long? id,string origin,string q,string status,string period,string sort,int page=1) {
             if(!ModelState.IsValid || !id.HasValue || id.Value<=0) return new HttpStatusCodeResult(400);
             try {

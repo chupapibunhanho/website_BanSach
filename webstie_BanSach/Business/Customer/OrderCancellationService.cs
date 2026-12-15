@@ -17,7 +17,7 @@ namespace webstie_BanSach.Business.Customer {
                 // Same row and lock order as OrderMgmt_ctrl.Update. Recheck after a competing writer commits.
                 var order = db.ExecuteQuery<Order>(@"SELECT * FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK)
                     WHERE OrderId={0} AND UserId={1}", orderId, userId).SingleOrDefault();
-                if (order == null) throw new InvalidOperationException("Không tìm thấy đơn hàng.");
+                if (order == null) throw new OwnedResourceNotFoundException();
                 if (order.StatusCode == "CANCELLED") {tx.Complete();return new OrderCancellationResult {Cancelled=false};}
                 var methodName = db.PaymentMethods.Where(p => p.MethodId == order.PaymentMethodId && p.MethodCode == "COD")
                     .Select(p => p.MethodName).SingleOrDefault();

@@ -58,7 +58,7 @@ namespace webstie_BanSach.Business.Customer
                     Remaining = c.MaxUses - c.UsedCount
                 }).ToList();
                 var history=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId join o in db.Orders on r.OrderId equals o.OrderId
-                             where r.UserId==userId select new {c.Code,c.Type,c.Value,c.IsActive,r.RedeemedAtUtc,r.AmountApplied,o.OrderCode}).ToList();
+                             where r.UserId==userId && o.UserId==userId select new {c.Code,c.Type,c.Value,c.IsActive,r.RedeemedAtUtc,r.AmountApplied,o.OrderCode}).ToList();
                 foreach(var h in history) { var card=cards.FirstOrDefault(c=>c.Code==h.Code); if(card==null) {card=new VoucherCard {Code=h.Code,Type=h.Type,Value=h.Value,IsActive=h.IsActive};cards.Add(card);} card.Used=true;card.RedeemedAtUtc=h.RedeemedAtUtc;card.AmountApplied=h.AmountApplied;card.OrderCode=h.OrderCode; }
                 foreach(var card in cards) {card.Status=card.Used?"Đã sử dụng":!card.IsActive?"Ngừng hoạt động":!card.ValidUsage?"Không khả dụng":card.Remaining.HasValue && card.Remaining.Value<=0?"Hết lượt":"Khả dụng"; if(card.Status=="Khả dụng" && subtotal>0)card.Discount=Calculate(card.Type,card.Value,subtotal);}
                 return cards.OrderBy(c=>c.Used?1:c.Status=="Khả dụng"?0:2).ThenBy(c=>c.Code).ToList();

@@ -42,7 +42,8 @@ namespace webstie_BanSach.Business.Customer
                 LockUser(db,userId);
                 var items = db.Addresses.Where(a => a.UserId == userId && !a.IsDeleted).OrderBy(a => a.AddressId).ToList();
                 var existing = request.AddressId.HasValue ? items.SingleOrDefault(a => a.AddressId == request.AddressId.Value) : null;
-                if (request.AddressId.HasValue && (existing == null || !AuthSessions.FixedTimeEquals(request.Version, Version(existing.AddressId,existing.UpdatedAtUtc)))) throw new AddressException("Địa chỉ không còn tồn tại hoặc đã thay đổi. Vui lòng tải lại.");
+                if (request.AddressId.HasValue && existing == null) throw new OwnedResourceNotFoundException();
+                if (request.AddressId.HasValue && !AuthSessions.FixedTimeEquals(request.Version, Version(existing.AddressId,existing.UpdatedAtUtc))) throw new AddressException("Địa chỉ không còn tồn tại hoặc đã thay đổi. Vui lòng tải lại.");
                 if (items.Any(a => a != existing && a.RecipientName == request.RecipientName && a.PhoneNumber == request.PhoneNumber && a.City == request.City && a.AddressLine1 == line && (a.PostalCode ?? "") == (request.PostalCode ?? ""))) throw new AddressException("Địa chỉ này đã có trong sổ địa chỉ.");
                 var makeDefault = request.IsDefault || items.Count == 0 || (existing != null && existing.IsDefault) || !items.Any(a => a.IsDefault);
                 var now = DateTime.UtcNow;
@@ -58,7 +59,7 @@ namespace webstie_BanSach.Business.Customer
         public void SetDefault(long userId, long id) {
             using (var tx=Transaction()) using (var db=new DatabaseDataContext()) {
                 LockUser(db,userId); var items=db.Addresses.Where(a=>a.UserId==userId && !a.IsDeleted).OrderBy(a=>a.AddressId).ToList();
-                var target=items.SingleOrDefault(a=>a.AddressId==id); if (target==null) throw new AddressException("Địa chỉ không còn tồn tại.");
+                var target=items.SingleOrDefault(a=>a.AddressId==id); if (target==null) throw new OwnedResourceNotFoundException();
                 var now=DateTime.UtcNow; foreach(var a in items.Where(a=>a.IsDefault && a.AddressId!=id)) { a.IsDefault=false; a.UpdatedAtUtc=now; }
                 db.SubmitChanges(); if (!target.IsDefault) { target.IsDefault=true; target.UpdatedAtUtc=now; db.SubmitChanges(); } tx.Complete();
             }
@@ -66,7 +67,7 @@ namespace webstie_BanSach.Business.Customer
         public void Delete(long userId, long id) {
             using (var tx=Transaction()) using (var db=new DatabaseDataContext()) {
                 LockUser(db,userId); var items=db.Addresses.Where(a=>a.UserId==userId && !a.IsDeleted).OrderBy(a=>a.AddressId).ToList();
-                var target=items.SingleOrDefault(a=>a.AddressId==id); if(target==null) throw new AddressException("Địa chỉ không còn tồn tại.");
+                var target=items.SingleOrDefault(a=>a.AddressId==id); if(target==null) throw new OwnedResourceNotFoundException();
                 var now=DateTime.UtcNow; target.IsDeleted=true; target.IsDefault=false; target.DeletedAtUtc=now; target.UpdatedAtUtc=now; db.SubmitChanges();
                 var remaining=items.Where(a=>a.AddressId!=id).ToList(); if (remaining.Count>0 && !remaining.Any(a=>a.IsDefault)) { remaining[0].IsDefault=true; remaining[0].UpdatedAtUtc=now; db.SubmitChanges(); } tx.Complete();
             }
