@@ -30,6 +30,13 @@ namespace webstie_BanSach.Business.Customer
             var discount=type=="PERCENT" ? subtotal*value/100m : value;
             return Math.Min(subtotal,decimal.Round(discount,2,MidpointRounding.AwayFromZero));
         }
+        internal static void EnsureEligible(bool isActive, bool usedByCustomer, int usedCount, int liveUses, int? maxUses) {
+            if(!isActive) throw new VoucherException("Mã giảm giá không còn hoạt động.");
+            if(usedByCustomer) throw new VoucherException("Bạn đã sử dụng mã giảm giá này.");
+            if(usedCount < liveUses) throw new VoucherException("Lượt dùng mã không khớp. Cần đối soát.");
+            if(usedCount<0 || (maxUses.HasValue && usedCount>=maxUses.Value)) throw new VoucherException("Mã giảm giá đã hết lượt sử dụng.");
+        }
+
         public VoucherQuote Validate(long userId,string code,decimal subtotal) { using(var db=new DatabaseDataContext()) return Validate(db,userId,code,subtotal,false); }
         public VoucherQuote Validate(DatabaseDataContext db,long userId,string code,decimal subtotal,bool lockCoupon) {
             code=Normalize(code);
@@ -44,10 +51,7 @@ namespace webstie_BanSach.Business.Customer
                 LiveUses = c.CouponRedemptions.Count(r => r.Order.StatusCode != "CANCELLED")
             }).SingleOrDefault();
             if(coupon==null) throw new VoucherException("Mã giảm giá không hợp lệ.");
-            if(!coupon.IsActive) throw new VoucherException("Mã giảm giá không còn hoạt động.");
-            if(coupon.UsedByCustomer) throw new VoucherException("Bạn đã sử dụng mã giảm giá này.");
-            if(coupon.UsedCount < coupon.LiveUses) throw new VoucherException("Lượt dùng mã không khớp. Cần đối soát.");
-            if(coupon.UsedCount<0 || (coupon.MaxUses.HasValue && coupon.UsedCount>=coupon.MaxUses.Value)) throw new VoucherException("Mã giảm giá đã hết lượt sử dụng.");
+            EnsureEligible(coupon.IsActive, coupon.UsedByCustomer, coupon.UsedCount, coupon.LiveUses, coupon.MaxUses);
             return new VoucherQuote {UsedCountBefore=coupon.UsedCount,CouponId=coupon.CouponId,Code=coupon.Code,Type=coupon.Type,Value=coupon.Value,Discount=Calculate(coupon.Type,coupon.Value,subtotal)};
         }
         public IList<VoucherCard> List(long userId,decimal subtotal) {

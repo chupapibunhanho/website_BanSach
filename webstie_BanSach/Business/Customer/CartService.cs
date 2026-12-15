@@ -65,6 +65,13 @@ namespace webstie_BanSach.Business.Customer
                 new TransactionOptions { IsolationLevel = IsolationLevel.Serializable, Timeout = TimeSpan.FromSeconds(20) });
         }
 
+        internal static int CombinedQuantity(int current, int quantity, int stock)
+        {
+            var total = (long)current + quantity;
+            if (total > stock || total > MaxQuantity) throw new InvalidOperationException("Số lượng vượt tồn kho hoặc giới hạn cho phép.");
+            return (int)total;
+        }
+
         public void Add(long userId, long bookId, int quantity)
         {
             if (bookId <= 0 || quantity <= 0 || quantity > MaxQuantity) throw new InvalidOperationException("Số lượng hoặc sách không hợp lệ.");
@@ -76,10 +83,9 @@ namespace webstie_BanSach.Business.Customer
                 var cart = db.ShoppingCarts.SingleOrDefault(c => c.UserId == userId);
                 if (cart == null) { cart = new ShoppingCart { UserId = userId, CreatedAtUtc = DateTime.UtcNow }; db.ShoppingCarts.InsertOnSubmit(cart); db.SubmitChanges(); }
                 var item = db.CartItems.SingleOrDefault(i => i.CartId == cart.CartId && i.BookId == bookId);
-                var total = (long)(item == null ? 0 : item.Quantity) + quantity;
-                if (total > book.Stock || total > MaxQuantity) throw new InvalidOperationException("Số lượng vượt tồn kho hoặc giới hạn cho phép.");
+                var total = CombinedQuantity(item?.Quantity ?? 0, quantity, book.Stock);
                 if (item == null) db.CartItems.InsertOnSubmit(new CartItem { CartId = cart.CartId, BookId = bookId, Quantity = quantity });
-                else item.Quantity = (int)total;
+                else item.Quantity = total;
                 db.SubmitChanges(); tx.Complete();
             }
         }

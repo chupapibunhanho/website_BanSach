@@ -68,7 +68,7 @@ namespace webstie_BanSach.Business.Customer
             }
         }
 
-        private static CheckoutQuote Validate(IList<CheckoutQuoteLine> lines)
+        internal static CheckoutQuote Validate(IList<CheckoutQuoteLine> lines)
         {
             var quote = new CheckoutQuote { Lines = lines };
             if (lines.Count == 0 || lines.Any(x => x.UnitPrice < 0) || quote.Subtotal > MaxSubtotal)
