@@ -46,7 +46,7 @@ namespace webstie_BanSach.Controllers
         }
         private CheckoutFlow Create(CheckoutQuote quote) {
             var token = RegistrationOtp.Token();
-            var f = new CheckoutFlow { Token = token, OrderCode = Guid.NewGuid().ToString("N"), UserId = CustomerId,
+            var f = new CheckoutFlow { Token = token, UserId = CustomerId,
                 ExpiresUtc = DateTime.UtcNow.AddMinutes(30), Quote = quote, Verification = new CheckoutEmailVerification(token) };
             if (f.UserId.HasValue) Checkout_ctrl.PopulateCustomer(f);
             Session["checkout-flow"] = f; return f;

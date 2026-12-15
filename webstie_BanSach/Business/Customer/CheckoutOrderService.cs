@@ -1,10 +1,36 @@
 ﻿using System;
 using System.Linq;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using System.Transactions;
 using webstie_BanSach.Models;
 
 namespace webstie_BanSach.Business.Customer
 {
+    // T1 is reserved for this checkout. Its order and verified stock deltas commit together.
+    // The checksum detects edited quantities; it does not authenticate a caller.
+    internal static class CheckoutInventory
+    {
+        internal static string Code(string nonce, long userId, IEnumerable<(long BookId, int Quantity)> lines)
+        {
+            var totals = lines.GroupBy(i => i.BookId).OrderBy(g => g.Key)
+                .Select(g => FormattableString.Invariant($"{g.Key}:{g.Sum(i => (long)i.Quantity)}"));
+            var input = FormattableString.Invariant($"{nonce}:{userId}:") + string.Join(",", totals);
+            using (var sha = SHA256.Create())
+            {
+                var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
+                return "T1" + nonce + BitConverter.ToString(hash, 0, 6).Replace("-", "");
+            }
+        }
+
+        internal static bool Matches(string code, long userId, IEnumerable<(long BookId, int Quantity)> lines)
+        {
+            return code != null && code.Length == 32 && code.StartsWith("T1", StringComparison.Ordinal)
+                && lines.Any() && code == Code(code.Substring(2, 18), userId, lines);
+        }
+    }
+
     public sealed class CheckoutOrderService
     {
         public const decimal ShippingFee = 25000m;

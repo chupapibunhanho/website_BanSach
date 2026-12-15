@@ -1,5 +1,4 @@
 ﻿using webstie_BanSach.Infrastructure;
-using webstie_BanSach.Business.Shared;
 using System;
 using System.Linq;
 using System.Transactions;
@@ -15,19 +14,50 @@ namespace webstie_BanSach.Business.Customer {
                 db.DeferredLoadingEnabled=false;
                 db.Connection.Open();
                 if(!db.ExecuteQuery<long>("SELECT u.UserId FROM dbo.Users u WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Roles r ON r.RoleId=u.RoleId WHERE u.UserId={0} AND u.IsActive=1 AND UPPER(r.RoleName)='CUSTOMER'",userId).Any()) throw new InvalidOperationException("Tài khoản không còn hợp lệ.");
-                var locked=db.ExecuteQuery<long>("SELECT OrderId FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderId={0} AND UserId={1}",orderId,userId).ToList();
-                if(locked.Count!=1) throw new InvalidOperationException("Không tìm thấy đơn hàng.");
-                var order=(from o in db.Orders join p in db.PaymentMethods on o.PaymentMethodId equals (int?)p.MethodId into methods from p in methods.DefaultIfEmpty()
-                           where o.OrderId==orderId && o.UserId==userId select new {o.OrderId,o.OrderCode,o.BuyerName,o.BuyerEmail,o.StatusCode,o.PaymentStatusCode,o.CreatedAtUtc,o.Subtotal,o.DiscountTotal,o.ShippingFee,MethodCode=p==null?null:p.MethodCode,MethodName=p==null?null:p.MethodName}).Single();
-                if(order.StatusCode.ToUpperInvariant()=="CANCELLED") {tx.Complete();return new OrderCancellationResult {Cancelled=false};}
-                if(order.StatusCode.ToUpperInvariant()!="PENDING" || order.PaymentStatusCode!="UNPAID" || !string.Equals(order.MethodCode,"COD",StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Đơn không còn đủ điều kiện tự hủy. Vui lòng làm mới trang hoặc liên hệ cửa hàng.");
-                // A failed attempt with no paid timestamp is not a collected or pending payment.
-                db.ExecuteQuery<long>("SELECT PaymentId FROM dbo.Payments WITH (UPDLOCK,HOLDLOCK) WHERE OrderId={0}",orderId).ToList();
-                if(db.Payments.Any(p=>p.OrderId==orderId && (p.StatusCode!="FAILED" || p.PaidAtUtc!=null))) throw new InvalidOperationException("Đơn có giao dịch thanh toán đang xử lý hoặc đã thu tiền; vui lòng liên hệ cửa hàng.");
-                var items=(from i in db.OrderItems join b in db.Books on i.BookId equals b.BookId where i.OrderId==orderId select new {i.BookId,i.Quantity,i.UnitPrice,b.Title}).ToList();
-                if(items.Count==0 || items.Count!=db.OrderItems.Count(i=>i.OrderId==orderId) || items.Any(x=>x.Quantity<=0)) throw new InvalidOperationException("Dữ liệu sản phẩm của đơn không hợp lệ. Vui lòng liên hệ cửa hàng.");
-                OrderLedger.Cancel(db,orderId,order.StatusCode,"Khách hàng tự hủy đơn COD chưa thanh toán");
-                var email=new OrderEmailDetails {OrderCode=order.OrderCode,BuyerName=order.BuyerName,BuyerEmail=order.BuyerEmail,CreatedAtUtc=order.CreatedAtUtc,PaymentMethod=order.MethodName,OrderStatus="Đã hủy",PaymentStatus="Chưa thanh toán",Subtotal=order.Subtotal,Discount=order.DiscountTotal,ShippingFee=order.ShippingFee,Lines=items.Select(i=>new OrderEmailLine {Title=i.Title,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList()};
+                // Same row and lock order as OrderMgmt_ctrl.Update. Recheck after a competing writer commits.
+                var order = db.ExecuteQuery<Order>(@"SELECT * FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK)
+                    WHERE OrderId={0} AND UserId={1}", orderId, userId).SingleOrDefault();
+                if (order == null) throw new InvalidOperationException("Không tìm thấy đơn hàng.");
+                if (order.StatusCode == "CANCELLED") {tx.Complete();return new OrderCancellationResult {Cancelled=false};}
+                var methodName = db.PaymentMethods.Where(p => p.MethodId == order.PaymentMethodId && p.MethodCode == "COD")
+                    .Select(p => p.MethodName).SingleOrDefault();
+                if (order.StatusCode != "PENDING" || order.PaymentStatusCode != "UNPAID" || methodName == null)
+                    throw new InvalidOperationException("Đơn không còn đủ điều kiện tự hủy. Vui lòng làm mới trang hoặc liên hệ cửa hàng.");
+
+                if (db.ExecuteQuery<int>(@"SELECT TOP (1) 1 FROM dbo.Payments WITH (UPDLOCK,HOLDLOCK)
+                    WHERE OrderId={0} AND (StatusCode<>'FAILED' OR PaidAtUtc IS NOT NULL)", orderId).Any())
+                    throw new InvalidOperationException("Đơn có giao dịch thanh toán đang xử lý hoặc đã thu tiền; vui lòng liên hệ cửa hàng.");
+
+                var items = db.OrderItems.Where(i => i.OrderId == orderId)
+                    .Select(i => new { i.BookId, i.Quantity, i.UnitPrice, i.Book.Title }).ToList();
+                if (!CheckoutInventory.Matches(order.OrderCode, userId, items.Select(i => (i.BookId, i.Quantity))))
+                    throw new InvalidOperationException("Chưa xác minh được số lượng đã trừ kho. Vui lòng liên hệ cửa hàng.");
+
+                if (db.ExecuteCommand(@"UPDATE dbo.Orders SET StatusCode='CANCELLED', ShipmentStatusCode='NOT_REQUIRED'
+                    WHERE OrderId={0} AND UserId={1} AND StatusCode='PENDING' AND PaymentStatusCode='UNPAID'
+                    AND PaymentMethodId={2} AND ShippedAtUtc IS NULL AND DeliveredAtUtc IS NULL AND CompletedAtUtc IS NULL
+                    AND (ShipmentStatusCode IS NULL OR ShipmentStatusCode IN ('PENDING','NOT_REQUIRED'))",
+                    orderId, userId, order.PaymentMethodId.Value) != 1)
+                    throw new InvalidOperationException("Đơn đã thay đổi hoặc đã bàn giao.");
+
+                int restored = db.ExecuteCommand(@"UPDATE b SET Stock=b.Stock+q.Qty, UpdatedAtUtc=SYSUTCDATETIME()
+                    FROM dbo.Books b JOIN (
+                        SELECT BookId, SUM(CONVERT(bigint,Quantity)) Qty FROM dbo.OrderItems
+                        WHERE OrderId={0} GROUP BY BookId
+                    ) q ON q.BookId=b.BookId
+                    WHERE q.Qty>0 AND b.Stock<=2147483647-q.Qty", orderId);
+                if (restored != items.Select(i => i.BookId).Distinct().Count())
+                    throw new InvalidOperationException("Không thể hoàn đủ số lượng sách.");
+
+                // Preserve Cancel's existing policy: release global quota once, keep the user redemption.
+                // On this schema the locked PENDING -> CANCELLED transition is the one-time gate.
+                if (db.CouponRedemptions.Any(r => r.OrderId == orderId) &&
+                    db.ExecuteCommand(@"UPDATE c SET UsedCount=UsedCount-1 FROM dbo.Coupons c
+                        JOIN dbo.CouponRedemptions r ON r.CouponId=c.CouponId
+                        WHERE r.OrderId={0} AND r.UserId={1} AND c.UsedCount>0", orderId, userId) != 1)
+                    throw new InvalidOperationException("Lượt dùng mã không khớp. Cần đối soát.");
+
+                var email=new OrderEmailDetails {OrderCode=order.OrderCode,BuyerName=order.BuyerName,BuyerEmail=order.BuyerEmail,CreatedAtUtc=order.CreatedAtUtc,PaymentMethod=methodName,OrderStatus="Đã hủy",PaymentStatus="Chưa thanh toán",Subtotal=order.Subtotal,Discount=order.DiscountTotal,ShippingFee=order.ShippingFee,Lines=items.Select(i=>new OrderEmailLine {Title=i.Title,Quantity=i.Quantity,UnitPrice=i.UnitPrice}).ToList()};
                 tx.Complete(); return new OrderCancellationResult {Cancelled=true,Email=email};
             }
         }

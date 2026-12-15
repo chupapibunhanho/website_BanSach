@@ -1,5 +1,4 @@
-﻿using webstie_BanSach.Business.Shared;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using webstie_BanSach.Models;
@@ -31,11 +30,12 @@ namespace webstie_BanSach.Business.Customer {
                         Subtotal=o.Subtotal,Discount=o.DiscountTotal,Shipping=o.ShippingFee,Total=o.GrandTotal }).SingleOrDefault();
                 if(order==null) return null;
                 order.Status=order.Status.ToUpperInvariant();
-                order.InventoryRecorded=OrderLedger.HasDebit(db,order.OrderId);
                 order.Voucher=(from r in db.CouponRedemptions join c in db.Coupons on r.CouponId equals c.CouponId where r.OrderId==id && r.UserId==userId select c.Code).FirstOrDefault();
                 var rows=(from i in db.OrderItems join o in db.Orders on i.OrderId equals o.OrderId join b in db.Books on i.BookId equals b.BookId into books from b in books.DefaultIfEmpty()
                           where o.UserId==userId && o.OrderId==id orderby i.OrderItemId
                           select new {i.BookId,i.Quantity,i.UnitPrice,Title=b==null?null:b.Title,Cover=b==null?null:b.CoverUrl,Price=b==null?0m:b.Price,Stock=b==null?0:b.Stock,Available=b!=null && b.Active && !b.IsDeleted}).ToList();
+                order.InventoryRecorded = CheckoutInventory.Matches(order.Code, userId,
+                    rows.Select(i => (i.BookId, i.Quantity)));
                 var cart=(from c in db.ShoppingCarts join i in db.CartItems on c.CartId equals i.CartId where c.UserId==userId select new {i.BookId,i.Quantity}).ToDictionary(x=>x.BookId,x=>x.Quantity);
                 var bookIds=rows.Select(x=>x.BookId).Distinct().ToArray();var reviewed=bookIds.Length==0?new long[0]:db.BookReviews.Where(r=>r.UserId==userId && bookIds.Contains(r.BookId)).Select(r=>r.BookId).Distinct().ToArray();var reviewSet=new HashSet<long>(reviewed);
                 var totals=rows.GroupBy(x=>x.BookId).ToDictionary(g=>g.Key,g=>g.Sum(x=>(long)x.Quantity));
